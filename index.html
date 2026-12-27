@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>残胶牛顿环 AOI 干涉仿真实验室 · Photoresist Residue Optical Simulator</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="ring r1"></span>
+          <span class="ring r2"></span>
+          <span class="ring r3"></span>
+        </div>
+        <div class="brand-text">
+          <h1>残胶牛顿环 AOI 干涉仿真实验室</h1>
+          <p class="subtitle">空气 → 光刻胶薄膜 → 晶圆基底 · 严格三层艾里多光束绝对反射率仿真</p>
+        </div>
+      </div>
+
+      <div class="status-pills" aria-label="当前核心光学参数摘要">
+        <div class="pill" id="pill-wavelength">
+          <span class="pill-swatch" id="swatch-wavelength"></span>
+          <span class="pill-label">波长</span>
+          <strong id="pill-wavelength-val">532 nm</strong>
+        </div>
+        <div class="pill">
+          <span class="pill-label">几何</span>
+          <strong id="pill-geometry-val">球面</strong>
+        </div>
+        <div class="pill">
+          <span class="pill-label">直径</span>
+          <strong id="pill-diameter-val">100 μm</strong>
+        </div>
+        <div class="pill">
+          <span class="pill-label">胶折射率</span>
+          <strong id="pill-index-val">n = 1.56</strong>
+        </div>
+        <div class="pill">
+          <span class="pill-label">基底</span>
+          <strong id="pill-substrate-val">硅 Si</strong>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-ghost" id="btn-animate" title="动态扫描残胶底膜厚度 h₀，观察牛顿环明暗交替变化">
+          <span class="btn-dot" id="anim-dot"></span>
+          <span id="btn-animate-label">底膜扫描</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="btn-export" title="将当前 AOI 干涉图样导出为高分辨率 PNG">
+          导出 PNG
+        </button>
+        <button type="button" class="btn btn-outline" id="btn-reset" title="恢复标准 AOI 绿光硅基底球冠残胶默认参数">
+          重置参数
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 2-column Workspace -->
+    <main class="workspace">
+      <!-- Left Column: Visual Stage & Diagnostics -->
+      <section class="stage-column" aria-label="干涉图样展示与物理分析">
+        <!-- Primary Interferogram Panel -->
+        <div class="card stage-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2>AOI 明场干涉视场</h2>
+              <span class="formula-badge" id="formula-display">h(r) = √(R² − r²) − √(R² − (D/2)²) + h₀</span>
+            </div>
+            <div class="stage-toolbar" role="toolbar" aria-label="视场显示选项">
+              <div class="segmented" role="group" aria-label="视场缩放模式">
+                <button type="button" class="seg-btn active" data-fit="fixed" id="btn-fit-fixed">固定视场 (220μm)</button>
+                <button type="button" class="seg-btn" data-fit="fit" id="btn-fit-auto">充满视口</button>
+              </div>
+              <button type="button" class="toggle-chip active" id="btn-reticle" aria-pressed="true">测微十字丝</button>
+              <button type="button" class="toggle-chip active" id="btn-scale" aria-pressed="true">比例尺</button>
+            </div>
+          </div>
+
+          <div class="viewport-wrapper" id="viewport-wrapper">
+            <canvas id="gl-canvas" aria-label="残胶牛顿环 AOI 干涉图样主画布"></canvas>
+            <canvas id="overlay-canvas" aria-hidden="true"></canvas>
+
+            <!-- Shown only when local file previewer (e.g. WeChat / QQ / iOS Files) blocks JS -->
+            <div class="js-blocked-hint" id="js-blocked-hint">
+              <strong>当前预览环境未运行网页脚本，图形界面无法渲染</strong>
+              <p>微信 / QQ / 手机「文件」内置预览通常会禁用本地 HTML 的 JavaScript。请点击右上角或底部菜单，选择<strong>「用其他应用打开」→ 使用系统浏览器（Chrome / Edge / Safari）</strong>打开此文件即可正常显示。</p>
+            </div>
+
+            <!-- Measurement badge when dragging caliper -->
+            <div class="measure-badge hidden" id="measure-badge">
+              <span>测微距离 Δd</span>
+              <strong id="measure-val">0.00 μm</strong>
+              <button type="button" class="measure-clear" id="measure-clear" aria-label="清除测微标尺">×</button>
+            </div>
+          </div>
+
+          <!-- Interactive Hover Probe Readout (docked cleanly below viewport, zero overlap) -->
+          <div class="probe-hud" id="probe-hud" aria-live="polite">
+            <div class="probe-title" id="probe-title">移动鼠标探测视场内任意点（含开口外侧厚胶区）· 拖拽可测微距（当前显示中心点）</div>
+            <div class="probe-grid" id="probe-grid">
+              <div class="probe-cell"><span>坐标 (x, y)</span><strong id="probe-xy">0.0, 0.0 μm</strong></div>
+              <div class="probe-cell"><span>径向距离 r</span><strong id="probe-r">0.0 μm</strong></div>
+              <div class="probe-cell"><span>残胶厚度 h</span><strong id="probe-h">4.200 μm</strong></div>
+              <div class="probe-cell"><span>光程差 2n_f h</span><strong id="probe-opd">13104.0 nm</strong></div>
+              <div class="probe-cell"><span>干涉级数 k</span><strong id="probe-k">24.63 级</strong></div>
+              <div class="probe-cell"><span>绝对反射率 / 灰度</span><strong id="probe-i">11.7% (DN 30)</strong></div>
+            </div>
+          </div>
+
+          <!-- Telemetry Strip -->
+          <div class="telemetry-strip" aria-label="关键 AOI 光学参数计算结果">
+            <div class="metric-box">
+              <span class="metric-label">残胶峰值厚度 hₘₐₓ</span>
+              <strong class="metric-val" id="metric-hmax-val">4.20 μm</strong>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">干涉条纹总级数 kₘₐₓ</span>
+              <strong class="metric-val" id="metric-kmax-val">24.6 级</strong>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">绝对反射率 Rₘᵢₙ ~ Rₘₐₓ</span>
+              <strong class="metric-val" id="metric-range-val">5.9% ~ 37.4%</strong>
+            </div>
+            <div class="metric-box" title="Michelson 条纹可见度 V = (Rₘₐₓ − Rₘᵢₙ) / (Rₘₐₓ + Rₘᵢₙ)，数值越大 AOI 越易检出">
+              <span class="metric-label">条纹对比度 V</span>
+              <strong class="metric-val" id="metric-vis-val">72.8%</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Secondary Synchronized Charts -->
+        <div class="subcharts-grid">
+          <div class="card chart-card">
+            <div class="card-header compact">
+              <h3>薄膜纵向截面示意图 <span class="hint">(线性纵坐标)</span></h3>
+              <div class="segmented small" role="group" aria-label="截面图纵轴量程">
+                <button type="button" class="seg-btn active" data-crossscale="full" id="btn-cross-full">全景 0–250μm</button>
+                <button type="button" class="seg-btn" data-crossscale="zoom" id="btn-cross-zoom">开口局部</button>
+              </div>
+            </div>
+            <div class="substrate-toolbar" aria-label="晶圆基底材料选择">
+              <div class="substrate-chips" id="substrate-selector" role="radiogroup" aria-label="选择基底材料"></div>
+              <div class="substrate-readout" id="substrate-readout">
+                <span>基底：<strong>硅 (Si)</strong></span>
+                <span>复折射率 (532nm) <strong id="substrate-index-val">nₛ = 4.15 + 0.04i</strong></span>
+                <span>裸基底反射率 <strong id="substrate-rsub-val">R_sub = 37.4%</strong></span>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="profile-canvas" aria-label="空气-光刻胶-基底三层几何截面图"></canvas>
+            </div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-header compact">
+              <h3>径向绝对反射率 R(x) <span class="hint">(纵轴自适应缩放)</span></h3>
+              <span class="chart-tag" id="intensity-tag">三层艾里多光束 · 绝对值</span>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="intensity-canvas" aria-label="绝对反射率径向分布曲线"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Parameter Controls -->
+      <aside class="controls-column" aria-label="AOI 残胶干涉参数输入面板">
+        <!-- 1. Wavelength -->
+        <section class="card control-card">
+          <div class="control-head">
+            <div class="control-title">
+              <span class="step-badge">1</span>
+              <h2>AOI 光源波长 <span class="symbol">λ</span></h2>
+            </div>
+            <div class="segmented small" role="group" aria-label="光源模式">
+              <button type="button" class="seg-btn active" data-light="mono" id="btn-light-mono">单色光</button>
+              <button type="button" class="seg-btn" data-light="white" id="btn-light-white">复色白光</button>
+            </div>
+          </div>
+
+          <div id="mono-controls">
+            <div class="input-row">
+              <label for="input-wavelength" class="sr-only">光波长数值 (nm)</label>
+              <div class="spectrum-slider-wrap">
+                <div class="spectrum-bar" aria-hidden="true"></div>
+                <input type="range" id="range-wavelength" min="380" max="780" step="1" value="532" aria-label="光的波长滑块" />
+              </div>
+              <div class="num-unit">
+                <input type="number" id="input-wavelength" min="380" max="780" step="1" value="532" />
+                <span>nm</span>
+              </div>
+            </div>
+            <div class="preset-chips" id="wavelength-presets" role="group" aria-label="常用光源波长快捷选择"></div>
+          </div>
+
+          <div id="white-notice" class="info-banner hidden">
+            当前为 <strong>D65 连续白光 AOI 明场光谱积分</strong>（390–710 nm 实时三层艾里积分），开口内残胶与外围厚光刻胶均以真实 RGB 彩色显示。
+          </div>
+
+          <div class="subparam-item divider-top">
+            <div class="subparam-label">
+              <label for="input-intensity">入射光强 I₀（照明亮度 / 曝光增益）</label>
+              <div class="num-unit compact">
+                <input type="number" id="input-intensity" min="0.2" max="12.0" step="0.1" value="1.0" aria-label="入射光强数值" />
+                <span>×</span>
+              </div>
+            </div>
+            <input type="range" id="range-intensity" min="0.2" max="12.0" step="0.1" value="1.0" aria-label="入射光强滑块" />
+            <div class="preset-chips" id="intensity-presets" role="group" aria-label="常用入射光强增益快捷选择"></div>
+          </div>
+        </section>
+
+        <!-- 2. Model Structure (Merged: Geometry Shape + Film Diameter + Opening Morphology & Thickness) -->
+        <section class="card control-card">
+          <div class="control-head">
+            <div class="control-title">
+              <span class="step-badge">2</span>
+              <h2>模型结构</h2>
+            </div>
+          </div>
+
+          <!-- Subsection 2.1: Film Geometry Shape -->
+          <div class="subsection-block first">
+            <div class="subsection-head">
+              <h3>薄膜（残胶）几何形状</h3>
+            </div>
+
+            <div class="geometry-grid" id="geometry-grid" role="radiogroup" aria-label="选择薄膜几何形状">
+              <!-- Populated via JS with SVG icons -->
+            </div>
+            <p class="geometry-desc" id="geometry-desc">球冠液滴状残胶，呈现经典内疏外密同心圆环</p>
+
+            <!-- Shape-dependent fine parameters -->
+            <div class="subparams-box" id="subparams-box">
+              <div class="subparam-item" data-subparam="radiusR">
+                <div class="subparam-label">
+                  <span class="subparam-title">
+                    <label for="input-radiusR" id="label-radiusR">曲率半径 R</label>
+                    <span class="range-hint" id="radiusR-range-hint">0.02–5.00 mm</span>
+                  </span>
+                  <div class="num-unit compact">
+                    <input type="number" id="input-radiusR" min="0.02" max="5.00" step="0.01" value="0.30" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <input type="range" id="range-radiusR" min="0" max="1000" step="1" value="490" aria-label="曲率半径滑块" />
+                <div class="preset-chips" id="radiusR-presets" role="group" aria-label="常用曲率半径快捷选择"></div>
+                <div class="paraxial-note hidden" id="paraxial-note">当前 2R &lt; D，球面/柱面超出球冠部分已自动切换为平滑抛物面近似</div>
+              </div>
+
+              <div class="subparam-item hidden" data-subparam="aspectRatio">
+                <div class="subparam-label">
+                  <label for="input-aspectRatio">曲率比 Rᵧ / Rₓ（椭圆拉长比）</label>
+                  <div class="num-unit compact">
+                    <input type="number" id="input-aspectRatio" min="0.3" max="3.5" step="0.1" value="2.0" />
+                    <span>×</span>
+                  </div>
+                </div>
+                <input type="range" id="range-aspectRatio" min="0.3" max="3.5" step="0.05" value="2.0" aria-label="椭圆曲率比滑块" />
+              </div>
+
+              <div class="subparam-item hidden" data-subparam="wedgeAngle">
+                <div class="subparam-label">
+                  <label for="input-wedgeAngle">劈尖斜坡倾角 α</label>
+                  <div class="num-unit compact">
+                    <input type="number" id="input-wedgeAngle" min="5" max="250" step="1" value="45" />
+                    <span>mrad</span>
+                  </div>
+                </div>
+                <input type="range" id="range-wedgeAngle" min="5" max="250" step="1" value="45" aria-label="劈尖倾角滑块" />
+              </div>
+
+              <div class="subparam-item hidden" data-subparam="angleDeg">
+                <div class="subparam-label">
+                  <label for="input-angleDeg">方向旋转角 θ</label>
+                  <div class="num-unit compact">
+                    <input type="number" id="input-angleDeg" min="-90" max="90" step="1" value="0" />
+                    <span>°</span>
+                  </div>
+                </div>
+                <input type="range" id="range-angleDeg" min="-90" max="90" step="1" value="0" aria-label="方向旋转角滑块" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Subsection 2.2: Film Diameter -->
+          <div class="subsection-block">
+            <div class="subsection-head">
+              <h3>薄膜（残胶）直径 <span class="symbol">D</span></h3>
+              <div class="num-unit compact">
+                <input type="number" id="input-diameter" min="10" max="200" step="1" value="100" aria-label="薄膜直径数值" />
+                <span>μm</span>
+              </div>
+            </div>
+            <input type="range" id="range-diameter" min="10" max="200" step="1" value="100" aria-label="薄膜直径滑块" />
+            <div class="preset-chips" id="diameter-presets" role="group" aria-label="常用直径快捷选择"></div>
+          </div>
+
+          <!-- Subsection 2.3: Opening Morphology & Resist Thickness -->
+          <div class="subsection-block">
+            <div class="subsection-head">
+              <h3>开口形貌与胶厚</h3>
+            </div>
+
+            <div class="segmented full" role="group" aria-label="残胶凹凸形态切换">
+              <button type="button" class="seg-btn active" data-profile="convex" id="btn-profile-convex">凸起残胶（中心最厚）</button>
+              <button type="button" class="seg-btn" data-profile="concave" id="btn-profile-concave">凹陷坑洞（中心最薄）</button>
+            </div>
+
+            <div class="subparam-item mt-sm">
+              <div class="subparam-label">
+                <label for="input-gapH0">残胶底膜厚度 h₀（开口内均匀层）</label>
+                <div class="num-unit compact">
+                  <input type="number" id="input-gapH0" min="0" max="3000" step="5" value="0" />
+                  <span>nm</span>
+                </div>
+              </div>
+              <input type="range" id="range-gapH0" min="0" max="3000" step="5" value="0" aria-label="残胶底膜厚度滑块" />
+            </div>
+
+            <div class="subparam-item mt-sm">
+              <div class="subparam-label">
+                <label for="input-outerThickness">开口外围光刻胶厚度 H_out（垂直侧壁）</label>
+                <div class="num-unit compact">
+                  <input type="number" id="input-outerThickness" min="10" max="240" step="1" value="50" />
+                  <span>μm</span>
+                </div>
+              </div>
+              <input type="range" id="range-outerThickness" min="10" max="240" step="1" value="50" aria-label="开口外围光刻胶厚度滑块" />
+              <div class="preset-chips" id="outerThickness-presets" role="group" aria-label="常用厚光刻胶厚度快捷选择"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Photoresist Optical Parameters: Refractive Index & Light Absorption -->
+        <section class="card control-card">
+          <div class="control-head">
+            <div class="control-title">
+              <span class="step-badge">3</span>
+              <h2>光刻胶折射率与光吸收率</h2>
+            </div>
+            <div class="num-unit">
+              <input type="number" id="input-index" min="1.00" max="2.20" step="0.01" value="1.56" aria-label="薄膜折射率数值" />
+              <span>n_f</span>
+            </div>
+          </div>
+          <input type="range" id="range-index" min="1.00" max="2.20" step="0.01" value="1.56" aria-label="薄膜折射率滑块" />
+          <div class="preset-chips" id="index-presets" role="group" aria-label="常见封装光刻胶折射率快捷选择"></div>
+
+          <div class="subparam-item divider-top">
+            <div class="subparam-label">
+              <label for="input-absorption">光刻胶光吸收率（单程每 10 μm）</label>
+              <div class="num-unit compact">
+                <input type="number" id="input-absorption" min="0" max="50" step="0.5" value="5.0" aria-label="光刻胶吸收率数值" />
+                <span>%/10μm</span>
+              </div>
+            </div>
+            <input type="range" id="range-absorption" min="0" max="50" step="0.5" value="5.0" aria-label="光刻胶吸收率滑块" />
+            <div class="preset-chips" id="absorption-presets" role="group" aria-label="常用光刻胶吸收率快捷选择"></div>
+            <div class="substrate-readout" id="absorption-readout" style="margin-top: 6px;">
+              <span>吸收系数 <strong>α = 0.0051 μm⁻¹</strong></span>
+              <span>消光系数 <strong>k_f = 0.00022</strong></span>
+              <span>外围双程透射 <strong>T₂H = 59.9%</strong></span>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script defer src="./physics.js"></script>
+  <script defer src="./renderer.js"></script>
+  <script defer src="./app.js"></script>
+</body>
+</html>

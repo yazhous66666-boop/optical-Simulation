@@ -1,0 +1,3273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>残胶牛顿环 AOI 干涉仿真实验室 · Photoresist Residue Optical Simulator</title>
+  <style>
+/* ============================================================================
+ * styles.css — 残胶牛顿环 AOI 干涉仿真实验室样式表
+ * 结构：主题变量 -> 全局与顶栏 -> 主工作区与视场 -> 诊断图表 -> 参数面板 -> 响应式
+ * ========================================================================== */
+
+:root {
+  --bg-deep: #070b13;
+  --bg-surface: #0f1624;
+  --bg-elevated: #161f32;
+  --bg-input: #0a101c;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-strong: rgba(148, 163, 184, 0.28);
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+
+  /* 随选定 AOI 光源波长动态更新（默认 532 nm 绿光） */
+  --accent: #22c55e;
+  --accent-rgb: 34, 197, 94;
+  --accent-soft: rgba(34, 197, 94, 0.16);
+
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --radius-sm: 7px;
+  --font-sans: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", "Consolas", ui-monospace, monospace;
+}
+
+/* ---------- 全局基础 ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background-color: var(--bg-deep);
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(var(--accent-rgb), 0.08), transparent 42%),
+    radial-gradient(circle at 82% 85%, rgba(56, 189, 248, 0.06), transparent 40%);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.hidden { display: none !important; }
+.mt-sm { margin-top: 11px; }
+.divider-top { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+
+button:focus-visible,
+input[type="range"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- 页面外壳与顶部状态栏 ---------- */
+.app-shell {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 14px 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(15, 22, 36, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(12px);
+}
+
+.brand { display: flex; align-items: center; gap: 12px; }
+
+.brand-mark {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #05080f;
+  border: 1px solid rgba(var(--accent-rgb), 0.45);
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.2);
+  flex-shrink: 0;
+}
+
+.brand-mark .ring {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+}
+.brand-mark .r1 { width: 10px; height: 10px; opacity: 0.95; }
+.brand-mark .r2 { width: 20px; height: 20px; opacity: 0.7; }
+.brand-mark .r3 { width: 28px; height: 28px; opacity: 0.4; }
+
+.brand-text h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.01em; }
+.brand-text .subtitle { margin: 0; font-size: 12px; color: var(--text-secondary); }
+
+.status-pills { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(10, 16, 28, 0.9);
+  border: 1px solid var(--border-subtle);
+  font-size: 12px;
+}
+
+.pill-swatch { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.pill-label { color: var(--text-muted); }
+.pill strong { font-family: var(--font-mono); font-weight: 600; color: var(--text-primary); }
+
+.header-actions { display: flex; align-items: center; gap: 8px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  border: 1px solid var(--border-subtle);
+}
+
+.btn-ghost { background: rgba(255, 255, 255, 0.04); color: var(--text-primary); }
+.btn-ghost:hover { background: rgba(255, 255, 255, 0.09); border-color: var(--border-strong); }
+.btn-ghost.active { background: var(--accent-soft); border-color: rgba(var(--accent-rgb), 0.5); color: #fff; }
+.btn-outline { background: transparent; color: var(--text-secondary); }
+.btn-outline:hover { color: var(--text-primary); border-color: var(--border-strong); }
+
+.btn-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+.btn-ghost.active .btn-dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 1.2s infinite; }
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.6; }
+}
+
+/* ---------- 双栏主工作区与卡片 ---------- */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: 14px;
+  align-items: start;
+}
+
+.stage-column, .controls-column { display: flex; flex-direction: column; min-width: 0; }
+.stage-column { gap: 14px; }
+.controls-column { gap: 12px; }
+
+.card {
+  background: rgba(15, 22, 36, 0.88);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.card-header.compact { margin-bottom: 8px; }
+.card-title-group { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.card-header h2, .card-header h3 { margin: 0; font-size: 14.5px; font-weight: 600; }
+.card-header h3 .hint { font-size: 11.5px; font-weight: 400; color: var(--text-muted); margin-left: 4px; }
+
+.formula-badge {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid rgba(var(--accent-rgb), 0.25);
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.chart-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.04);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+/* ---------- 分段控件与视场工具栏 ---------- */
+.stage-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+
+.segmented {
+  display: inline-flex;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+}
+.segmented.full { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+.segmented.full .seg-btn { white-space: normal; line-height: 1.3; text-align: center; }
+
+.seg-btn {
+  background: transparent;
+  color: var(--text-secondary);
+  border: none;
+  border-radius: 5px;
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.segmented.small .seg-btn { padding: 4px 8px; }
+.seg-btn:hover { color: var(--text-primary); }
+.seg-btn.active { background: var(--bg-elevated); color: var(--text-primary); box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.4); }
+
+.toggle-chip {
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 5px 9px;
+  font-size: 11.5px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.toggle-chip.active { color: var(--text-primary); border-color: rgba(var(--accent-rgb), 0.45); background: var(--accent-soft); }
+
+/* ---------- 主干涉视场与探针/指标栏 ---------- */
+.viewport-wrapper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10.5;
+  min-height: 360px;
+  max-height: 560px;
+  background: #03050a;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  cursor: crosshair;
+  user-select: none;
+  touch-action: none;
+}
+
+#gl-canvas, #overlay-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#overlay-canvas { pointer-events: none; }
+
+.js-blocked-hint {
+  position: absolute;
+  inset: 16px;
+  margin: auto;
+  max-width: 440px;
+  height: fit-content;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  text-align: center;
+  line-height: 1.6;
+  z-index: 5;
+}
+.js-blocked-hint strong { display: block; color: #fde68a; margin-bottom: 6px; font-size: 14px; }
+.js-blocked-hint p { margin: 0; font-size: 12.5px; color: #cbd5e1; }
+
+.measure-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(7, 11, 19, 0.9);
+  border: 1px solid rgba(var(--accent-rgb), 0.55);
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+.measure-badge span { color: var(--text-secondary); }
+.measure-badge strong { font-family: var(--font-mono); color: var(--accent); }
+.measure-clear { background: transparent; border: none; color: var(--text-secondary); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.measure-clear:hover { color: #fff; }
+
+.probe-hud {
+  margin-top: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.probe-title { font-size: 11px; color: var(--text-secondary); }
+.probe-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 12px; }
+.probe-cell { display: flex; flex-direction: column; gap: 1px; }
+.probe-cell span { font-size: 10px; color: var(--text-muted); }
+.probe-cell strong { font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--text-primary); }
+
+.telemetry-strip { margin-top: 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.metric-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.metric-label { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.metric-val { font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--text-primary); }
+
+/* ---------- 下方双诊断图表与基底选择器 ---------- */
+.subcharts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.chart-card { padding: 12px 14px; display: flex; flex-direction: column; }
+
+.substrate-toolbar { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.substrate-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.substrate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.substrate-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
+.substrate-btn.active { color: #fff; background: var(--accent-soft); border-color: rgba(var(--accent-rgb), 0.6); }
+.substrate-swatch { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; border: 1px solid rgba(255, 255, 255, 0.3); }
+
+.substrate-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: rgba(10, 16, 28, 0.8);
+  border: 1px solid var(--border-subtle);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.substrate-readout strong { font-family: var(--font-mono); color: var(--text-primary); font-weight: 600; }
+
+.chart-canvas-wrap {
+  width: 100%;
+  height: 160px;
+  flex: 1;
+  min-height: 155px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.chart-canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+
+/* ---------- 右侧参数面板与控件 ---------- */
+.control-card { padding: 13px 15px; }
+.control-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.control-title { display: flex; align-items: center; gap: 8px; }
+.control-title h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.control-title .symbol, .subsection-head .symbol { font-family: var(--font-mono); color: var(--accent); font-weight: 600; }
+
+.step-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.subsection-block { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+.subsection-block.first { margin-top: 0; padding-top: 0; border-top: none; }
+.subsection-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.subsection-head h3 { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--text-primary); }
+
+.input-row { display: flex; align-items: center; gap: 10px; }
+
+.num-unit {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 3px 8px;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.num-unit:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.18); }
+.num-unit input[type="number"] {
+  width: 58px;
+  background: transparent;
+  border: none;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+  outline: none;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.num-unit input[type="number"]::-webkit-outer-spin-button,
+.num-unit input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.num-unit span { font-size: 11.5px; color: var(--text-muted); font-family: var(--font-mono); }
+.num-unit.compact input[type="number"] { width: 54px; font-size: 12px; }
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f8fafc;
+  border: 2.5px solid var(--accent);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.45);
+  transition: transform 0.12s ease;
+}
+input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.14); }
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #f8fafc;
+  border: 2.5px solid var(--accent);
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.45);
+}
+
+.spectrum-slider-wrap { position: relative; flex: 1; display: flex; align-items: center; height: 22px; }
+.spectrum-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 8px;
+  border-radius: 999px;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  background: linear-gradient(90deg, #4c1d95 0%, #6d28d9 8%, #2563eb 18%, #06b6d4 28%, #10b981 38%, #84cc16 46%, #facc15 53%, #f97316 61%, #ef4444 72%, #b91c1c 86%, #6b1010 100%);
+}
+.spectrum-slider-wrap input[type="range"] { position: relative; background: transparent; z-index: 2; }
+
+.preset-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.chip:hover { color: var(--text-primary); border-color: var(--border-strong); }
+.chip.active { color: var(--text-primary); background: var(--accent-soft); border-color: rgba(var(--accent-rgb), 0.55); }
+.chip-dot { width: 7px; height: 7px; border-radius: 50%; }
+
+.info-banner {
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: var(--radius-sm);
+  padding: 9px 11px;
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.55;
+}
+
+.paraxial-note {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: #fcd34d;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+/* 5 列几何形貌选择卡片 */
+.geometry-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.geo-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 3px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+.geo-btn:hover { color: var(--text-primary); border-color: var(--border-strong); background: rgba(255, 255, 255, 0.03); }
+.geo-btn.active { color: #fff; background: var(--accent-soft); border-color: rgba(var(--accent-rgb), 0.65); box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.12); }
+.geo-btn svg { width: 28px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+.geo-btn span { font-size: 11px; font-weight: 500; }
+.geometry-desc { margin: 8px 0 0; font-size: 11.5px; color: var(--text-secondary); }
+
+.subparams-box { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 10px; }
+.subparam-item { display: flex; flex-direction: column; gap: 5px; }
+.subparam-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--text-secondary); }
+.subparam-title { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.range-hint { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
+
+/* ---------- 响应式适配 ---------- */
+@media (max-width: 1120px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  .controls-column { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 720px) {
+  .app-shell { padding: 10px; }
+  .controls-column, .subcharts-grid { grid-template-columns: minmax(0, 1fr); }
+  .telemetry-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .probe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .viewport-wrapper { aspect-ratio: 1 / 1; min-height: 320px; }
+  .status-pills { display: none; }
+}
+
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="ring r1"></span>
+          <span class="ring r2"></span>
+          <span class="ring r3"></span>
+        </div>
+        <div class="brand-text">
+          <h1>残胶牛顿环 AOI 干涉仿真实验室</h1>
+          <p class="subtitle">空气 → 光刻胶薄膜 → 晶圆基底 · 严格三层艾里多光束绝对反射率仿真</p>
+        </div>
+      </div>
+
+      <div class="status-pills" aria-label="当前核心光学参数摘要">
+        <div class="pill" id="pill-wavelength">
+          <span class="pill-swatch" id="swatch-wavelength"></span>
+          <span class="pill-label">波长</span>
+          <strong id="pill-wavelength-val">532 nm</strong>
+        </div>
+        <div class="pill">
+          <span class="pill-label">几何</span>
+          <strong id="pill-geometry-val">球面</strong>
+        </div>
+        <div class="pill">
+          <span class="pill-label">直径</span>
+          <strong id="pill-diameter-val">100 μm</strong>
+        </div>
+        <div class="pill">
+          <span class="pill-label">胶折射率</span>
+          <strong id="pill-index-val">n = 1.56</strong>
+        </div>
+        <div class="pill">
+          <span class="pill-label">基底</span>
+          <strong id="pill-substrate-val">硅 Si</strong>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-ghost" id="btn-animate" title="动态扫描残胶底膜厚度 h₀，观察牛顿环明暗交替变化">
+          <span class="btn-dot" id="anim-dot"></span>
+          <span id="btn-animate-label">底膜扫描</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="btn-export" title="将当前 AOI 干涉图样导出为高分辨率 PNG">
+          导出 PNG
+        </button>
+        <button type="button" class="btn btn-outline" id="btn-reset" title="恢复标准 AOI 绿光硅基底球冠残胶默认参数">
+          重置参数
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 2-column Workspace -->
+    <main class="workspace">
+      <!-- Left Column: Visual Stage & Diagnostics -->
+      <section class="stage-column" aria-label="干涉图样展示与物理分析">
+        <!-- Primary Interferogram Panel -->
+        <div class="card stage-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2>AOI 明场干涉视场</h2>
+              <span class="formula-badge" id="formula-display">h(r) = √(R² − r²) − √(R² − (D/2)²) + h₀</span>
+            </div>
+            <div class="stage-toolbar" role="toolbar" aria-label="视场显示选项">
+              <div class="segmented" role="group" aria-label="视场缩放模式">
+                <button type="button" class="seg-btn active" data-fit="fixed" id="btn-fit-fixed">固定视场 (220μm)</button>
+                <button type="button" class="seg-btn" data-fit="fit" id="btn-fit-auto">充满视口</button>
+              </div>
+              <button type="button" class="toggle-chip active" id="btn-reticle" aria-pressed="true">测微十字丝</button>
+              <button type="button" class="toggle-chip active" id="btn-scale" aria-pressed="true">比例尺</button>
+            </div>
+          </div>
+
+          <div class="viewport-wrapper" id="viewport-wrapper">
+            <canvas id="gl-canvas" aria-label="残胶牛顿环 AOI 干涉图样主画布"></canvas>
+            <canvas id="overlay-canvas" aria-hidden="true"></canvas>
+
+            <!-- Shown only when local file previewer (e.g. WeChat / QQ / iOS Files) blocks JS -->
+            <div class="js-blocked-hint" id="js-blocked-hint">
+              <strong>当前预览环境未运行网页脚本，图形界面无法渲染</strong>
+              <p>微信 / QQ / 手机「文件」内置预览通常会禁用本地 HTML 的 JavaScript。请点击右上角或底部菜单，选择<strong>「用其他应用打开」→ 使用系统浏览器（Chrome / Edge / Safari）</strong>打开此文件即可正常显示。</p>
+            </div>
+
+            <!-- Measurement badge when dragging caliper -->
+            <div class="measure-badge hidden" id="measure-badge">
+              <span>测微距离 Δd</span>
+              <strong id="measure-val">0.00 μm</strong>
+              <button type="button" class="measure-clear" id="measure-clear" aria-label="清除测微标尺">×</button>
+            </div>
+          </div>
+
+          <!-- Interactive Hover Probe Readout (docked cleanly below viewport, zero overlap) -->
+          <div class="probe-hud" id="probe-hud" aria-live="polite">
+            <div class="probe-title" id="probe-title">移动鼠标探测视场内任意点（含开口外侧厚胶区）· 拖拽可测微距（当前显示中心点）</div>
+            <div class="probe-grid" id="probe-grid">
+              <div class="probe-cell"><span>坐标 (x, y)</span><strong id="probe-xy">0.0, 0.0 μm</strong></div>
+              <div class="probe-cell"><span>径向距离 r</span><strong id="probe-r">0.0 μm</strong></div>
+              <div class="probe-cell"><span>残胶厚度 h</span><strong id="probe-h">4.200 μm</strong></div>
+              <div class="probe-cell"><span>光程差 2n_f h</span><strong id="probe-opd">13104.0 nm</strong></div>
+              <div class="probe-cell"><span>干涉级数 k</span><strong id="probe-k">24.63 级</strong></div>
+              <div class="probe-cell"><span>绝对反射率 / 灰度</span><strong id="probe-i">11.7% (DN 30)</strong></div>
+            </div>
+          </div>
+
+          <!-- Telemetry Strip -->
+          <div class="telemetry-strip" aria-label="关键 AOI 光学参数计算结果">
+            <div class="metric-box">
+              <span class="metric-label">残胶峰值厚度 hₘₐₓ</span>
+              <strong class="metric-val" id="metric-hmax-val">4.20 μm</strong>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">干涉条纹总级数 kₘₐₓ</span>
+              <strong class="metric-val" id="metric-kmax-val">24.6 级</strong>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">绝对反射率 Rₘᵢₙ ~ Rₘₐₓ</span>
+              <strong class="metric-val" id="metric-range-val">5.9% ~ 37.4%</strong>
+            </div>
+            <div class="metric-box" title="Michelson 条纹可见度 V = (Rₘₐₓ − Rₘᵢₙ) / (Rₘₐₓ + Rₘᵢₙ)，数值越大 AOI 越易检出">
+              <span class="metric-label">条纹对比度 V</span>
+              <strong class="metric-val" id="metric-vis-val">72.8%</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Secondary Synchronized Charts -->
+        <div class="subcharts-grid">
+          <div class="card chart-card">
+            <div class="card-header compact">
+              <h3>薄膜纵向截面示意图 <span class="hint">(线性纵坐标)</span></h3>
+              <div class="segmented small" role="group" aria-label="截面图纵轴量程">
+                <button type="button" class="seg-btn active" data-crossscale="full" id="btn-cross-full">全景 0–250μm</button>
+                <button type="button" class="seg-btn" data-crossscale="zoom" id="btn-cross-zoom">开口局部</button>
+              </div>
+            </div>
+            <div class="substrate-toolbar" aria-label="晶圆基底材料选择">
+              <div class="substrate-chips" id="substrate-selector" role="radiogroup" aria-label="选择基底材料"></div>
+              <div class="substrate-readout" id="substrate-readout">
+                <span>基底：<strong>硅 (Si)</strong></span>
+                <span>复折射率 (532nm) <strong id="substrate-index-val">nₛ = 4.15 + 0.04i</strong></span>
+                <span>裸基底反射率 <strong id="substrate-rsub-val">R_sub = 37.4%</strong></span>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="profile-canvas" aria-label="空气-光刻胶-基底三层几何截面图"></canvas>
+            </div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-header compact">
+              <h3>径向绝对反射率 R(x) <span class="hint">(纵轴自适应缩放)</span></h3>
+              <span class="chart-tag" id="intensity-tag">三层艾里多光束 · 绝对值</span>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="intensity-canvas" aria-label="绝对反射率径向分布曲线"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Parameter Controls -->
+      <aside class="controls-column" aria-label="AOI 残胶干涉参数输入面板">
+        <!-- 1. Wavelength -->
+        <section class="card control-card">
+          <div class="control-head">
+            <div class="control-title">
+              <span class="step-badge">1</span>
+              <h2>AOI 光源波长 <span class="symbol">λ</span></h2>
+            </div>
+            <div class="segmented small" role="group" aria-label="光源模式">
+              <button type="button" class="seg-btn active" data-light="mono" id="btn-light-mono">单色光</button>
+              <button type="button" class="seg-btn" data-light="white" id="btn-light-white">复色白光</button>
+            </div>
+          </div>
+
+          <div id="mono-controls">
+            <div class="input-row">
+              <label for="input-wavelength" class="sr-only">光波长数值 (nm)</label>
+              <div class="spectrum-slider-wrap">
+                <div class="spectrum-bar" aria-hidden="true"></div>
+                <input type="range" id="range-wavelength" min="380" max="780" step="1" value="532" aria-label="光的波长滑块" />
+              </div>
+              <div class="num-unit">
+                <input type="number" id="input-wavelength" min="380" max="780" step="1" value="532" />
+                <span>nm</span>
+              </div>
+            </div>
+            <div class="preset-chips" id="wavelength-presets" role="group" aria-label="常用光源波长快捷选择"></div>
+          </div>
+
+          <div id="white-notice" class="info-banner hidden">
+            当前为 <strong>D65 连续白光 AOI 明场光谱积分</strong>（390–710 nm 实时三层艾里积分），开口内残胶与外围厚光刻胶均以真实 RGB 彩色显示。
+          </div>
+
+          <div class="subparam-item divider-top">
+            <div class="subparam-label">
+              <label for="input-intensity">入射光强 I₀（照明亮度 / 曝光增益）</label>
+              <div class="num-unit compact">
+                <input type="number" id="input-intensity" min="0.2" max="12.0" step="0.1" value="1.0" aria-label="入射光强数值" />
+                <span>×</span>
+              </div>
+            </div>
+            <input type="range" id="range-intensity" min="0.2" max="12.0" step="0.1" value="1.0" aria-label="入射光强滑块" />
+            <div class="preset-chips" id="intensity-presets" role="group" aria-label="常用入射光强增益快捷选择"></div>
+          </div>
+        </section>
+
+        <!-- 2. Model Structure (Merged: Geometry Shape + Film Diameter + Opening Morphology & Thickness) -->
+        <section class="card control-card">
+          <div class="control-head">
+            <div class="control-title">
+              <span class="step-badge">2</span>
+              <h2>模型结构</h2>
+            </div>
+          </div>
+
+          <!-- Subsection 2.1: Film Geometry Shape -->
+          <div class="subsection-block first">
+            <div class="subsection-head">
+              <h3>薄膜（残胶）几何形状</h3>
+            </div>
+
+            <div class="geometry-grid" id="geometry-grid" role="radiogroup" aria-label="选择薄膜几何形状">
+              <!-- Populated via JS with SVG icons -->
+            </div>
+            <p class="geometry-desc" id="geometry-desc">球冠液滴状残胶，呈现经典内疏外密同心圆环</p>
+
+            <!-- Shape-dependent fine parameters -->
+            <div class="subparams-box" id="subparams-box">
+              <div class="subparam-item" data-subparam="radiusR">
+                <div class="subparam-label">
+                  <span class="subparam-title">
+                    <label for="input-radiusR" id="label-radiusR">曲率半径 R</label>
+                    <span class="range-hint" id="radiusR-range-hint">0.02–5.00 mm</span>
+                  </span>
+                  <div class="num-unit compact">
+                    <input type="number" id="input-radiusR" min="0.02" max="5.00" step="0.01" value="0.30" />
+                    <span>mm</span>
+                  </div>
+                </div>
+                <input type="range" id="range-radiusR" min="0" max="1000" step="1" value="490" aria-label="曲率半径滑块" />
+                <div class="preset-chips" id="radiusR-presets" role="group" aria-label="常用曲率半径快捷选择"></div>
+                <div class="paraxial-note hidden" id="paraxial-note">当前 2R &lt; D，球面/柱面超出球冠部分已自动切换为平滑抛物面近似</div>
+              </div>
+
+              <div class="subparam-item hidden" data-subparam="aspectRatio">
+                <div class="subparam-label">
+                  <label for="input-aspectRatio">曲率比 Rᵧ / Rₓ（椭圆拉长比）</label>
+                  <div class="num-unit compact">
+                    <input type="number" id="input-aspectRatio" min="0.3" max="3.5" step="0.1" value="2.0" />
+                    <span>×</span>
+                  </div>
+                </div>
+                <input type="range" id="range-aspectRatio" min="0.3" max="3.5" step="0.05" value="2.0" aria-label="椭圆曲率比滑块" />
+              </div>
+
+              <div class="subparam-item hidden" data-subparam="wedgeAngle">
+                <div class="subparam-label">
+                  <label for="input-wedgeAngle">劈尖斜坡倾角 α</label>
+                  <div class="num-unit compact">
+                    <input type="number" id="input-wedgeAngle" min="5" max="250" step="1" value="45" />
+                    <span>mrad</span>
+                  </div>
+                </div>
+                <input type="range" id="range-wedgeAngle" min="5" max="250" step="1" value="45" aria-label="劈尖倾角滑块" />
+              </div>
+
+              <div class="subparam-item hidden" data-subparam="angleDeg">
+                <div class="subparam-label">
+                  <label for="input-angleDeg">方向旋转角 θ</label>
+                  <div class="num-unit compact">
+                    <input type="number" id="input-angleDeg" min="-90" max="90" step="1" value="0" />
+                    <span>°</span>
+                  </div>
+                </div>
+                <input type="range" id="range-angleDeg" min="-90" max="90" step="1" value="0" aria-label="方向旋转角滑块" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Subsection 2.2: Film Diameter -->
+          <div class="subsection-block">
+            <div class="subsection-head">
+              <h3>薄膜（残胶）直径 <span class="symbol">D</span></h3>
+              <div class="num-unit compact">
+                <input type="number" id="input-diameter" min="10" max="200" step="1" value="100" aria-label="薄膜直径数值" />
+                <span>μm</span>
+              </div>
+            </div>
+            <input type="range" id="range-diameter" min="10" max="200" step="1" value="100" aria-label="薄膜直径滑块" />
+            <div class="preset-chips" id="diameter-presets" role="group" aria-label="常用直径快捷选择"></div>
+          </div>
+
+          <!-- Subsection 2.3: Opening Morphology & Resist Thickness -->
+          <div class="subsection-block">
+            <div class="subsection-head">
+              <h3>开口形貌与胶厚</h3>
+            </div>
+
+            <div class="segmented full" role="group" aria-label="残胶凹凸形态切换">
+              <button type="button" class="seg-btn active" data-profile="convex" id="btn-profile-convex">凸起残胶（中心最厚）</button>
+              <button type="button" class="seg-btn" data-profile="concave" id="btn-profile-concave">凹陷坑洞（中心最薄）</button>
+            </div>
+
+            <div class="subparam-item mt-sm">
+              <div class="subparam-label">
+                <label for="input-gapH0">残胶底膜厚度 h₀（开口内均匀层）</label>
+                <div class="num-unit compact">
+                  <input type="number" id="input-gapH0" min="0" max="3000" step="5" value="0" />
+                  <span>nm</span>
+                </div>
+              </div>
+              <input type="range" id="range-gapH0" min="0" max="3000" step="5" value="0" aria-label="残胶底膜厚度滑块" />
+            </div>
+
+            <div class="subparam-item mt-sm">
+              <div class="subparam-label">
+                <label for="input-outerThickness">开口外围光刻胶厚度 H_out（垂直侧壁）</label>
+                <div class="num-unit compact">
+                  <input type="number" id="input-outerThickness" min="10" max="240" step="1" value="50" />
+                  <span>μm</span>
+                </div>
+              </div>
+              <input type="range" id="range-outerThickness" min="10" max="240" step="1" value="50" aria-label="开口外围光刻胶厚度滑块" />
+              <div class="preset-chips" id="outerThickness-presets" role="group" aria-label="常用厚光刻胶厚度快捷选择"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Photoresist Optical Parameters: Refractive Index & Light Absorption -->
+        <section class="card control-card">
+          <div class="control-head">
+            <div class="control-title">
+              <span class="step-badge">3</span>
+              <h2>光刻胶折射率与光吸收率</h2>
+            </div>
+            <div class="num-unit">
+              <input type="number" id="input-index" min="1.00" max="2.20" step="0.01" value="1.56" aria-label="薄膜折射率数值" />
+              <span>n_f</span>
+            </div>
+          </div>
+          <input type="range" id="range-index" min="1.00" max="2.20" step="0.01" value="1.56" aria-label="薄膜折射率滑块" />
+          <div class="preset-chips" id="index-presets" role="group" aria-label="常见封装光刻胶折射率快捷选择"></div>
+
+          <div class="subparam-item divider-top">
+            <div class="subparam-label">
+              <label for="input-absorption">光刻胶光吸收率（单程每 10 μm）</label>
+              <div class="num-unit compact">
+                <input type="number" id="input-absorption" min="0" max="50" step="0.5" value="5.0" aria-label="光刻胶吸收率数值" />
+                <span>%/10μm</span>
+              </div>
+            </div>
+            <input type="range" id="range-absorption" min="0" max="50" step="0.5" value="5.0" aria-label="光刻胶吸收率滑块" />
+            <div class="preset-chips" id="absorption-presets" role="group" aria-label="常用光刻胶吸收率快捷选择"></div>
+            <div class="substrate-readout" id="absorption-readout" style="margin-top: 6px;">
+              <span>吸收系数 <strong>α = 0.0051 μm⁻¹</strong></span>
+              <span>消光系数 <strong>k_f = 0.00022</strong></span>
+              <span>外围双程透射 <strong>T₂H = 59.9%</strong></span>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+/**
+ * physics.js
+ * 半导体 AOI 明场厚光刻胶残胶牛顿环仿真 —— 物理与光学计算引擎
+ *
+ * 物理膜系结构（光自上方空气垂直入射）：
+ *   第 0 层（入射介质）：空气，n₀ = 1.00
+ *   第 1 层（薄膜介质）：光刻胶 / 残胶层，复折射率 ñ_f = n_f + i·k_f，厚度 h(x, y)
+ *   第 2 层（晶圆基底）：硅 / 氧化硅 / 铜 / 钛 / 氮化硅，色散复折射率 ñ_s(λ) = n_s + i·k_s
+ *   开口外侧（|r| > D/2）：垂直侧壁外围厚光刻胶层，厚度 H_out ∈ [10, 240] μm
+ *
+ * 内部单位约定：
+ *   - 空间坐标 (x, y, r)、开口直径 D、外围厚胶 H_out：微米 (μm)
+ *   - 波长 λ、残胶厚度 h(x, y)、底膜厚度 h₀：纳米 (nm)
+ *   - 曲率半径 R：毫米 (mm)（1 mm = 1000 μm）
+ *   - 劈尖倾角 α：毫弧度 (mrad)
+ */
+
+(function (global) {
+  'use strict';
+  const NR = (global.NewtonsRings = global.NewtonsRings || {});
+
+  // =========================================================================
+  // 1. 常量配置、预设参数与晶圆基底色散光学数据库
+  // =========================================================================
+
+  /** 支持的 5 种残胶几何形貌定义 */
+  const GEOMETRIES = {
+    spherical: {
+      id: 'spherical',
+      name: '球面（球冠残胶）',
+      shortName: '球面',
+      english: 'Spherical Cap',
+      patternDesc: '球冠液滴状残胶，呈现经典内疏外密同心圆环',
+      formulaConvex: 'h(r) = √(R² − r²) − √(R² − (D/2)²) + h₀',
+      formulaConcave: 'h(r) = R − √(R² − r²) + h₀',
+      subParams: ['radiusR'],
+    },
+    ellipsoidal: {
+      id: 'ellipsoidal',
+      name: '椭球（椭圆残胶）',
+      shortName: '椭球',
+      english: 'Ellipsoidal Dome',
+      patternDesc: '拉长椭圆残胶液滴，边缘光滑收薄，呈现同心椭圆环',
+      formulaConvex: 'h(u,v) = Hₘₐₓ·(1 − u²/a² − v²/b²) + h₀',
+      formulaConcave: 'h(u,v) = Hₘₐₓ·(u²/a² + v²/b²) + h₀',
+      subParams: ['radiusR', 'aspectRatio', 'angleDeg'],
+    },
+    cylindrical: {
+      id: 'cylindrical',
+      name: '柱面（条状残胶）',
+      shortName: '柱面',
+      english: 'Cylindrical Ridge',
+      patternDesc: '条状隆起残胶，呈现由中心向外逐渐变密的平行直条纹',
+      formulaConvex: 'h(u) = √(R² − u²) − √(R² − (D/2)²) + h₀',
+      formulaConcave: 'h(u) = R − √(R² − u²) + h₀',
+      subParams: ['radiusR', 'angleDeg'],
+    },
+    saddle: {
+      id: 'saddle',
+      name: '马鞍面（双曲残胶）',
+      shortName: '马鞍面',
+      english: 'Hyperbolic Saddle',
+      patternDesc: '双曲抛物面形貌残胶，呈现对称双曲线干涉条纹',
+      formulaConvex: 'h(u,v) = (D²/8 + (u² − v²)/2)/R + h₀',
+      formulaConcave: 'h(u,v) = (D²/8 + (v² − u²)/2)/R + h₀',
+      subParams: ['radiusR', 'angleDeg'],
+    },
+    wedge: {
+      id: 'wedge',
+      name: '劈尖（斜坡残胶）',
+      shortName: '劈尖',
+      english: 'Wedge Ramp',
+      patternDesc: '台阶边楔形斜坡残胶，呈现等间距平行直条纹',
+      formulaConvex: 'h(u) = (u + D/2)·tan(α) + h₀',
+      formulaConcave: 'h(u) = (D/2 − u)·tan(α) + h₀',
+      subParams: ['wedgeAngle', 'angleDeg'],
+    },
+  };
+
+  /** 常用 AOI 光源、封装光刻胶与几何尺寸快捷预设 */
+  const WAVELENGTH_PRESETS = [
+    { label: '紫 405', val: 405, desc: '405 nm 紫光（g/h-line 附近）' },
+    { label: '蓝 473', val: 473, desc: '473 nm 蓝光 LED/激光' },
+    { label: '绿 532', val: 532, desc: '532 nm 绿光 AOI 常用光源' },
+    { label: '黄 589', val: 589, desc: '589 nm 钠 D 线' },
+    { label: '红 633', val: 633, desc: '633 nm 红光 AOI 光源' },
+    { label: '深红 650', val: 650, desc: '650 nm 深红光' },
+  ];
+
+  const INTENSITY_PRESETS = [
+    { label: '0.5×', val: 0.5 },
+    { label: '1.0× 标准', val: 1.0 },
+    { label: '2.0×', val: 2.0 },
+    { label: '4.0×', val: 4.0 },
+    { label: '8.0×', val: 8.0 },
+    { label: '12.0×', val: 12.0 },
+  ];
+
+  const REFRACTIVE_PRESETS = [
+    { label: 'SiO₂ 1.46', val: 1.46 },
+    { label: '环氧胶 1.52', val: 1.52 },
+    { label: '正性光刻胶 1.56', val: 1.56 },
+    { label: '负胶/SU-8 1.60', val: 1.60 },
+    { label: '聚酰亚胺 PI 1.66', val: 1.66 },
+    { label: '高折射胶 1.75', val: 1.75 },
+  ];
+
+  const ABSORPTION_PRESETS = [
+    { label: '0% 无吸收', val: 0 },
+    { label: '2% 透明胶', val: 2 },
+    { label: '5% 常规胶', val: 5 },
+    { label: '15% 中吸收', val: 15 },
+    { label: '35% 强吸收', val: 35 },
+  ];
+
+  const DIAMETER_PRESETS = [20, 50, 100, 150, 200].map((v) => ({ label: `${v} μm`, val: v }));
+  const OUTER_THICKNESS_PRESETS = [10, 30, 50, 100, 180, 240].map((v) => ({ label: `${v} μm`, val: v }));
+
+  /**
+   * 按薄膜直径 D (μm) 动态计算曲率半径 R 的合理量程、步长、小数位与快捷预设
+   * 物理依据：残胶矢高 h_max ≈ D² / (8R)，总条纹级数 k_max ∝ D² / R；
+   * 令上限 R_max ∝ (D/100)² 使任意直径右端均对应 ~1.5 级稀疏条纹，下限兼顾半球极限与高密条纹。
+   */
+  function getRadiusRConfig(diameterUm) {
+    const D = Math.max(10, Math.min(200, diameterUm || 100));
+    const scale = (D / 100) * (D / 100);
+    const rawMax = 5.0 * scale;
+    const rawMin = Math.max(0.003, 0.0002 * D, 0.02 * scale);
+
+    let step, decimals;
+    if (rawMax <= 0.10)      { step = 0.001; decimals = 3; }
+    else if (rawMax <= 0.50) { step = 0.002; decimals = 3; }
+    else if (rawMax <= 2.00) { step = 0.005; decimals = 3; }
+    else if (rawMax <= 8.00) { step = 0.01;  decimals = 2; }
+    else                     { step = 0.05;  decimals = 2; }
+
+    const min = Number(rawMin.toFixed(decimals));
+    const max = Number(rawMax.toFixed(decimals));
+
+    // 生成 5 个对数均匀分布的快捷预设（D = 100 μm 保持经典默认值）
+    let rawPresets;
+    if (Math.abs(D - 100) < 0.5) {
+      rawPresets = [0.05, 0.15, 0.30, 1.00, 3.00];
+    } else {
+      const pLow = Math.max(min, D / 2000);
+      const pHigh = Math.min(max, max * (D <= 25 ? 0.78 : 0.70));
+      const ratio = Math.max(1.01, pHigh / pLow);
+      rawPresets = [];
+      for (let i = 0; i < 5; i++) {
+        const v = pLow * Math.pow(ratio, i / 4);
+        // 圆整到约 2 位有效数字且对齐步长，保证数值简洁美观
+        const mag = Math.pow(10, Math.floor(Math.log10(Math.max(v, 1e-6))) - 1);
+        const niceUnit = Math.max(step, mag);
+        const snapped = Math.max(min, Math.min(max, Math.round(v / niceUnit) * niceUnit));
+        const fixed = Number(snapped.toFixed(decimals));
+        if (rawPresets.length === 0 || fixed > rawPresets[rawPresets.length - 1]) {
+          rawPresets.push(fixed);
+        }
+      }
+    }
+
+    const presets = rawPresets.map((v) => ({ label: `${v.toFixed(decimals)} mm`, val: v }));
+    const key = `${min}|${max}|${presets.map((p) => p.label).join(',')}`;
+    return { min, max, step, decimals, presets, key };
+  }
+
+  const RADIUS_R_PRESETS = getRadiusRConfig(100).presets;
+
+  /**
+   * 常见晶圆基底材料可见光色散复折射率表：[波长(nm), n_s, k_s]
+   * 数据参考 Palik / Johnson & Christy / Aspnes 光学手册
+   */
+  const SUBSTRATE_MATERIALS = {
+    si: {
+      id: 'si', name: '硅', formula: 'Si', type: '半导体', swatch: '#607394',
+      plateTop: 'rgba(82, 102, 138, 0.62)', plateBottom: 'rgba(30, 41, 59, 0.45)', plateBorder: 'rgba(147, 174, 219, 0.78)',
+      table: [[380, 6.55, 0.88], [405, 5.42, 0.33], [450, 4.67, 0.15], [473, 4.46, 0.09], [532, 4.15, 0.04], [589, 3.97, 0.03], [633, 3.88, 0.02], [700, 3.78, 0.01], [780, 3.71, 0.01]],
+    },
+    sio2: {
+      id: 'sio2', name: '氧化硅', formula: 'SiO₂', type: '电介质', swatch: '#94a3b8',
+      plateTop: 'rgba(148, 163, 184, 0.36)', plateBottom: 'rgba(71, 85, 105, 0.16)', plateBorder: 'rgba(203, 213, 225, 0.68)',
+      table: [[380, 1.472, 0], [450, 1.466, 0], [532, 1.461, 0], [589, 1.458, 0], [650, 1.456, 0], [780, 1.454, 0]],
+    },
+    cu: {
+      id: 'cu', name: '铜', formula: 'Cu', type: '金属', swatch: '#d97745',
+      plateTop: 'rgba(217, 119, 69, 0.62)', plateBottom: 'rgba(124, 58, 30, 0.38)', plateBorder: 'rgba(251, 169, 120, 0.85)',
+      table: [[380, 1.36, 2.02], [450, 1.17, 2.40], [532, 1.12, 2.59], [589, 0.62, 2.63], [633, 0.27, 3.41], [700, 0.21, 4.15], [780, 0.24, 4.86]],
+    },
+    ti: {
+      id: 'ti', name: '钛', formula: 'Ti', type: '金属', swatch: '#a1a8b3',
+      plateTop: 'rgba(161, 168, 179, 0.56)', plateBottom: 'rgba(82, 89, 102, 0.36)', plateBorder: 'rgba(218, 224, 232, 0.82)',
+      table: [[380, 2.01, 2.86], [450, 2.26, 3.09], [532, 2.49, 3.36], [589, 2.61, 3.55], [633, 2.70, 3.77], [700, 2.84, 3.96], [780, 3.02, 4.10]],
+    },
+    si3n4: {
+      id: 'si3n4', name: '氮化硅', formula: 'Si₃N₄', type: '电介质', swatch: '#38a3a5',
+      plateTop: 'rgba(56, 163, 165, 0.48)', plateBottom: 'rgba(23, 78, 92, 0.28)', plateBorder: 'rgba(110, 215, 217, 0.78)',
+      table: [[380, 2.08, 0], [450, 2.05, 0], [532, 2.03, 0], [589, 2.02, 0], [650, 2.01, 0], [780, 2.00, 0]],
+    },
+  };
+
+  /** 默认仿真状态参数 */
+  const DEFAULT_PARAMS = {
+    lightMode: 'mono',      // 'mono' 单色光 | 'white' 复色白光
+    wavelength: 532,        // AOI 光源波长 (nm)
+    incidentIntensity: 1.0, // 入射光强 / 曝光增益 I₀ (0.2× – 12.0×)
+    geometry: 'spherical',  // 残胶几何形貌
+    profileDir: 'convex',   // 'convex' 凸起残胶 | 'concave' 凹陷坑洞
+    diameter: 100,          // 开口 / 残胶直径 D (μm)
+    refractiveIndex: 1.56,  // 光刻胶折射率 n_f
+    absorptionPct: 5.0,     // 光刻胶单程吸收率 (%/10μm)
+    substrate: 'si',        // 晶圆基底材料 ID
+    radiusR: 0.30,          // 曲率半径 R (mm)
+    aspectRatio: 2.0,       // 椭球曲率比 R_y / R_x
+    wedgeAngle: 45,         // 劈尖倾角 α (mrad)
+    angleDeg: 0,            // 方向旋转角 θ (°)
+    gapH0: 0,               // 开口内残胶底膜厚度 h₀ (nm)
+    outerThickness: 50.0,   // 开口外围厚光刻胶厚度 H_out (μm)
+    crossScale: 'full',     // 截面图纵轴模式：'full'(0-250μm) | 'zoom'(0-10μm)
+    fitMode: 'fixed',       // 主视场缩放模式：'fixed'(220μm) | 'fit'(充满视口)
+    showReticle: true,      // 是否显示测微十字丝
+    showScale: true,        // 是否显示比例尺
+  };
+
+  const FIXED_STAGE_DIAMETER_UM = 220.0;
+  const WHITE_LUT_SIZE = 1024;
+  const MAX_WHITE_H_NM = 5000; // 白光光谱查找表覆盖 0–5 μm 厚度
+
+  // =========================================================================
+  // 2. 三层吸收膜系光学计算（复菲涅尔系数、相干艾里与非相干多反射）
+  // =========================================================================
+
+  /** 按波长线性插值获取基底复折射率 ñ_s(λ) = n_s + i·k_s */
+  function sampleSubstrateNK(substrateId, waveNm) {
+    const mat = SUBSTRATE_MATERIALS[substrateId] || SUBSTRATE_MATERIALS.si;
+    const tbl = mat.table;
+    if (waveNm <= tbl[0][0]) return { ns: tbl[0][1], ks: tbl[0][2], material: mat };
+    const last = tbl[tbl.length - 1];
+    if (waveNm >= last[0]) return { ns: last[1], ks: last[2], material: mat };
+
+    for (let i = 0; i < tbl.length - 1; i++) {
+      if (waveNm >= tbl[i][0] && waveNm <= tbl[i + 1][0]) {
+        const t = (waveNm - tbl[i][0]) / (tbl[i + 1][0] - tbl[i][0]);
+        return {
+          ns: tbl[i][1] + t * (tbl[i + 1][1] - tbl[i][1]),
+          ks: tbl[i][2] + t * (tbl[i + 1][2] - tbl[i][2]),
+          material: mat,
+        };
+      }
+    }
+    return { ns: tbl[0][1], ks: tbl[0][2], material: mat };
+  }
+
+  /**
+   * 将「单程每 10 μm 吸收率 (%)」换算为比尔-朗伯吸收系数 α 与消光系数 k_f
+   * 关系：1 - A₁₀ = exp(-α · 10 μm)，k_f = α · λ / (4π)
+   */
+  function absorptionToOptical(absorptionPct, waveNm) {
+    const pct = Math.max(0, Math.min(95, absorptionPct || 0));
+    const t10 = Math.max(1e-6, 1.0 - pct / 100.0);
+    const alphaPerUm = -Math.log(t10) / 10.0;
+    const alphaPerNm = alphaPerUm * 1e-3;
+    const kf = (alphaPerNm * waveNm) / (4.0 * Math.PI);
+    return { alphaPerUm, alphaPerNm, kf };
+  }
+
+  /** 计算垂直入射复菲涅尔反射系数 r = (ñ₁ − ñ₂) / (ñ₁ + ñ₂) 的模与相位 */
+  function complexFresnel(n1, k1, n2, k2) {
+    const a = n1 - n2;
+    const b = k1 - k2;
+    const c = n1 + n2;
+    const d = k1 + k2;
+    const den = Math.max(1e-12, c * c + d * d);
+    const re = (a * c + b * d) / den;
+    const im = (b * c - a * d) / den;
+    let phase = Math.atan2(im, re);
+    if (phase < 0) phase += Math.PI * 2;
+    if (Math.abs(im) < 1e-8) phase = re < 0 ? Math.PI : 0;
+    return { mag: Math.hypot(re, im), phase };
+  }
+
+  /** 计算三层膜系（空气 → 吸收光刻胶 → 晶圆基底）上下界面菲涅尔参数 */
+  function computeAiryCoefficients(nf, kf, ns, ks, alphaPerNm) {
+    const f01 = complexFresnel(1.0, 0.0, nf, kf); // 上界面：空气 -> 光刻胶
+    const f12 = complexFresnel(nf, kf, ns, ks);   // 下界面：光刻胶 -> 基底
+    return {
+      r01Mag: f01.mag,
+      r12Mag: f12.mag,
+      R01: f01.mag * f01.mag,
+      R12: f12.mag * f12.mag,
+      phaseNum: f12.phase - f01.phase,
+      phaseDen: f12.phase + f01.phase,
+      alphaPerNm: alphaPerNm || 0,
+    };
+  }
+
+  /**
+   * 严格三层吸收相干艾里（Airy）反射率 R(h) ∈ [0, 1]（用于开口内残胶干涉）
+   * 考虑双程相位 β = 4π·n_f·h / λ 与双程振幅衰减 τ(h) = exp(-α·h)
+   */
+  function evaluateAiryReflectance(hNm, nf, waveNm, coeffs) {
+    const h = Math.max(0, hNm);
+    const beta = (4.0 * Math.PI * nf * h) / waveNm;
+    const tau = coeffs.alphaPerNm > 0 ? Math.exp(-coeffs.alphaPerNm * h) : 1.0;
+    const rho = coeffs.r12Mag * tau;
+    const rho2 = rho * rho;
+    const twoR01Rho = 2.0 * coeffs.r01Mag * rho;
+    const num = coeffs.R01 + rho2 + twoR01Rho * Math.cos(beta + coeffs.phaseNum);
+    const den = 1.0 + coeffs.R01 * rho2 + twoR01Rho * Math.cos(beta + coeffs.phaseDen);
+    return Math.max(0, Math.min(1, num / Math.max(1e-12, den)));
+  }
+
+  /**
+   * 含吸收非相干多反射解析反射率 R_incoh(H)（用于 10–240 μm 开口外围厚胶及高频抗锯齿均值）
+   * 公式：R = R₀₁ + (1 − R₀₁)² · R₁₂·e^(-2αH) / (1 − R₀₁·R₁₂·e^(-2αH))
+   */
+  function evaluateIncoherentReflectance(hNm, coeffs) {
+    const tRt = coeffs.alphaPerNm > 0 ? Math.exp(-2.0 * coeffs.alphaPerNm * Math.max(0, hNm)) : 1.0;
+    const R01 = coeffs.R01;
+    const R12t = coeffs.R12 * tRt;
+    const r = R01 + ((1.0 - R01) * (1.0 - R01) * R12t) / Math.max(1e-12, 1.0 - R01 * R12t);
+    return Math.max(0, Math.min(1, r));
+  }
+
+  /** 汇总当前参数下的基底光学常数、光刻胶吸收系数与外围厚胶反射率 */
+  function getSubstrateOptics(params) {
+    const wave = params.lightMode === 'white' ? 550 : params.wavelength;
+    const { ns, ks, material } = sampleSubstrateNK(params.substrate, wave);
+    const absOpt = absorptionToOptical(params.absorptionPct, wave);
+    const coeffs = computeAiryCoefficients(params.refractiveIndex, absOpt.kf, ns, ks, absOpt.alphaPerNm);
+
+    const hasK = ks > 0.004;
+    const outerThicknessNm = (params.outerThickness || 50.0) * 1000.0;
+    return {
+      material,
+      ns,
+      ks,
+      hasK,
+      indexStr: hasK ? `${ns.toFixed(2)} + ${ks.toFixed(2)}i` : ns.toFixed(2),
+      alphaPerUm: absOpt.alphaPerUm,
+      alphaPerNm: absOpt.alphaPerNm,
+      kf: absOpt.kf,
+      rOuterMono: evaluateIncoherentReflectance(outerThicknessNm, coeffs),
+      outerRoundTripTrans: Math.exp(-2.0 * absOpt.alphaPerNm * outerThicknessNm),
+      ...coeffs,
+    };
+  }
+
+  // =========================================================================
+  // 3. CIE 1931 光谱色度与 D65 复色白光查找表（带参数缓存）
+  // =========================================================================
+
+  /** CIE 1931 XYZ 光谱三刺激值解析拟合（Wyman-Sloan-Shirley 2013） */
+  function cie1931XYZ(wave) {
+    const t1 = (wave - 442.0) * (wave < 442.0 ? 0.0624 : 0.0374);
+    const t2 = (wave - 599.8) * (wave < 599.8 ? 0.0264 : 0.0323);
+    const t3 = (wave - 501.1) * (wave < 501.1 ? 0.0490 : 0.0382);
+    const x = 0.362 * Math.exp(-0.5 * t1 * t1) + 1.056 * Math.exp(-0.5 * t2 * t2) - 0.065 * Math.exp(-0.5 * t3 * t3);
+
+    const u1 = (wave - 568.8) * (wave < 568.8 ? 0.0213 : 0.0247);
+    const u2 = (wave - 530.9) * (wave < 530.9 ? 0.0613 : 0.0322);
+    const y = 0.821 * Math.exp(-0.5 * u1 * u1) + 0.286 * Math.exp(-0.5 * u2 * u2);
+
+    const v1 = (wave - 437.0) * (wave < 437.0 ? 0.0845 : 0.0278);
+    const v2 = (wave - 459.0) * (wave < 459.0 ? 0.0385 : 0.0725);
+    const z = 1.217 * Math.exp(-0.5 * v1 * v1) + 0.681 * Math.exp(-0.5 * v2 * v2);
+
+    return [Math.max(0, x), Math.max(0, y), Math.max(0, z)];
+  }
+
+  function xyzToLinearSRGB(X, Y, Z) {
+    return [
+       3.2406 * X - 1.5372 * Y - 0.4986 * Z,
+      -0.9689 * X + 1.8758 * Y + 0.0415 * Z,
+       0.0557 * X - 0.2040 * Y + 1.0570 * Z,
+    ];
+  }
+
+  function linearToSRGB(c) {
+    const v = Math.max(0, Math.min(1, c));
+    return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+  }
+
+  /** 将单色光波长 (380–780 nm) 映射为 UI 主题色与光谱色块 sRGB */
+  function wavelengthToRGB(nm) {
+    const w = Math.max(380, Math.min(780, nm));
+    const [X, Y, Z] = cie1931XYZ(w);
+    let [r, g, b] = xyzToLinearSRGB(X, Y, Z);
+
+    // 柔和色域裁切，避免负通道生硬截断
+    const minC = Math.min(r, g, b);
+    if (minC < 0) {
+      const luma = Math.max(1e-4, 0.2126 * r + 0.7152 * g + 0.0722 * b);
+      const blend = Math.min(0.35, -minC / (luma - minC + 0.05));
+      r += blend * (luma - r);
+      g += blend * (luma - g);
+      b += blend * (luma - b);
+    }
+    const maxC = Math.max(r, g, b, 1e-6);
+    const edge = w < 420 ? 0.55 + 0.45 * ((w - 380) / 40)
+      : w > 700 ? 0.45 + 0.55 * ((780 - w) / 80) : 1.0;
+
+    const sr = linearToSRGB(Math.max(0, r / maxC) * edge);
+    const sg = linearToSRGB(Math.max(0, g / maxC) * edge);
+    const sb = linearToSRGB(Math.max(0, b / maxC) * edge);
+    const hex = '#' + [sr, sg, sb].map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+
+    return { r255: Math.round(sr * 255), g255: Math.round(sg * 255), b255: Math.round(sb * 255), hex };
+  }
+
+  // 预计算 D65 可见光谱采样波段（390–710 nm，步长 8 nm，共 41 波段）
+  const D65_BANDS = [];
+  let D65_SUM_X = 0, D65_SUM_Y = 0, D65_SUM_Z = 0;
+  for (let w = 390; w <= 710; w += 8) {
+    const [x, y, z] = cie1931XYZ(w);
+    const d65 = 0.78 + 0.28 * Math.exp(-Math.pow((w - 470) / 140, 2));
+    const band = { w, wx: x * d65, wy: y * d65, wz: z * d65 };
+    D65_BANDS.push(band);
+    D65_SUM_X += band.wx;
+    D65_SUM_Y += band.wy;
+    D65_SUM_Z += band.wz;
+  }
+  const [D65_REF_R, D65_REF_G, D65_REF_B] = xyzToLinearSRGB(D65_SUM_X, D65_SUM_Y, D65_SUM_Z);
+  const D65_SCALE = [
+    D65_REF_R > 1e-6 ? 1 / D65_REF_R : 1,
+    D65_REF_G > 1e-6 ? 1 / D65_REF_G : 1,
+    D65_REF_B > 1e-6 ? 1 / D65_REF_B : 1,
+  ];
+
+  let cachedWhiteKey = '';
+  let cachedWhiteBundle = null;
+
+  /**
+   * 动态构建并缓存 D65 复色白光三层吸收艾里查找表（按厚度 0–5000 nm 索引），
+   * 同时积分外围厚光刻胶层（10–240 μm）的非相干 RGB 色彩与明视觉反射率。
+   */
+  function getWhiteLightBundle(nf, substrateId, absorptionPct, outerThicknessUm) {
+    const absP = absorptionPct || 0;
+    const hOutUm = outerThicknessUm || 50.0;
+    const key = `${substrateId}|${nf.toFixed(3)}|${absP.toFixed(2)}|${hOutUm.toFixed(1)}`;
+    if (cachedWhiteKey === key && cachedWhiteBundle) return cachedWhiteBundle;
+
+    const lut = new Uint8Array(WHITE_LUT_SIZE * 4);
+    const photopicRefl = new Float32Array(WHITE_LUT_SIZE);
+    const bandData = new Array(D65_BANDS.length);
+    const hOutNm = hOutUm * 1000.0;
+
+    let meanX = 0, meanY = 0, meanZ = 0;
+    let outerX = 0, outerY = 0, outerZ = 0;
+
+    // 1) 为 41 个光谱波段预计算各自的复菲涅尔参数及外围厚胶反射贡献
+    for (let j = 0; j < D65_BANDS.length; j++) {
+      const b = D65_BANDS[j];
+      const { ns, ks } = sampleSubstrateNK(substrateId, b.w);
+      const absOpt = absorptionToOptical(absP, b.w);
+      const c = computeAiryCoefficients(nf, absOpt.kf, ns, ks, absOpt.alphaPerNm);
+      bandData[j] = { w: b.w, wx: b.wx, wy: b.wy, wz: b.wz, c };
+
+      const rMid = evaluateIncoherentReflectance(2000.0, c);
+      meanX += b.wx * rMid; meanY += b.wy * rMid; meanZ += b.wz * rMid;
+
+      const rOut = evaluateIncoherentReflectance(hOutNm, c);
+      outerX += b.wx * rOut; outerY += b.wy * rOut; outerZ += b.wz * rOut;
+    }
+
+    const xyzToSRGB = (X, Y, Z) => {
+      const [lr, lg, lb] = xyzToLinearSRGB(X, Y, Z);
+      return [
+        linearToSRGB(Math.max(0, lr * D65_SCALE[0])),
+        linearToSRGB(Math.max(0, lg * D65_SCALE[1])),
+        linearToSRGB(Math.max(0, lb * D65_SCALE[2])),
+      ];
+    };
+
+    // 2) 对 0–5000 nm 厚度区间逐点积分三层吸收艾里反射光谱 -> sRGB 纹理
+    for (let i = 0; i < WHITE_LUT_SIZE; i++) {
+      const hNm = (i / (WHITE_LUT_SIZE - 1)) * MAX_WHITE_H_NM;
+      let X = 0, Y = 0, Z = 0;
+      for (let j = 0; j < bandData.length; j++) {
+        const bd = bandData[j];
+        const R = evaluateAiryReflectance(hNm, nf, bd.w, bd.c);
+        X += bd.wx * R; Y += bd.wy * R; Z += bd.wz * R;
+      }
+      const [sr, sg, sb] = xyzToSRGB(X, Y, Z);
+      lut[i * 4 + 0] = Math.round(sr * 255);
+      lut[i * 4 + 1] = Math.round(sg * 255);
+      lut[i * 4 + 2] = Math.round(sb * 255);
+      lut[i * 4 + 3] = 255;
+      photopicRefl[i] = Math.max(0, Math.min(1, Y / Math.max(1e-9, D65_SUM_Y)));
+    }
+
+    cachedWhiteKey = key;
+    cachedWhiteBundle = {
+      key,
+      lut,
+      photopicRefl,
+      meanSRGB: xyzToSRGB(meanX, meanY, meanZ),
+      outerSRGB: xyzToSRGB(outerX, outerY, outerZ),
+      outerPhotopicR: outerY / Math.max(1e-9, D65_SUM_Y),
+    };
+    return cachedWhiteBundle;
+  }
+
+  /** 从白光查找表中线性插值采样给定厚度 hNm 对应的 RGB 与反射率 */
+  function sampleWhiteBundle(hNm, nf, substrateId, absorptionPct, outerThicknessUm) {
+    const bundle = getWhiteLightBundle(nf, substrateId, absorptionPct, outerThicknessUm);
+    const idxFloat = Math.min(1, Math.max(0, hNm / MAX_WHITE_H_NM)) * (WHITE_LUT_SIZE - 1);
+    const i0 = Math.floor(idxFloat);
+    const i1 = Math.min(WHITE_LUT_SIZE - 1, i0 + 1);
+    const f = idxFloat - i0;
+    const lut = bundle.lut;
+    return {
+      r: Math.round(lut[i0 * 4 + 0] * (1 - f) + lut[i1 * 4 + 0] * f),
+      g: Math.round(lut[i0 * 4 + 1] * (1 - f) + lut[i1 * 4 + 1] * f),
+      b: Math.round(lut[i0 * 4 + 2] * (1 - f) + lut[i1 * 4 + 2] * f),
+      reflectance: bundle.photopicRefl[i0] * (1 - f) + bundle.photopicRefl[i1] * f,
+    };
+  }
+
+  // =========================================================================
+  // 4. 开口内残胶几何形貌（厚度场与空间梯度）
+  // =========================================================================
+
+  /** 判断球面/柱面是否满足 D/2 ≥ 0.98·R（超出球冠极限时平滑切换抛物面近似） */
+  function isParaxialFallback(params) {
+    if (params.geometry !== 'spherical' && params.geometry !== 'cylindrical') return false;
+    return params.diameter * 0.5 >= params.radiusR * 1000.0 * 0.98;
+  }
+
+  /** 计算椭球残胶液滴的半轴 (bx, by) 与峰值高度 hPeakUm（单位：μm） */
+  function getEllipsoidParams(params) {
+    const halfD = params.diameter * 0.5;
+    const Rum = params.radiusR * 1000.0;
+    const ratio = Math.max(0.3, params.aspectRatio);
+    if (ratio >= 1.0) {
+      return { bx: halfD / Math.sqrt(ratio), by: halfD, hPeakUm: (halfD * halfD) / (2.0 * Rum * ratio) };
+    }
+    return { bx: halfD, by: halfD * Math.sqrt(ratio), hPeakUm: (halfD * halfD) / (2.0 * Rum) };
+  }
+
+  /** 无相消误差的球冠/柱冠矢高计算：R − √(R² − c²) ≡ c² / (R + √(R² − c²)) */
+  function computeCapSag(coord2, edge2, Rum, useParaxial) {
+    if (useParaxial) {
+      return { s: coord2 / (2.0 * Rum), sEdge: edge2 / (2.0 * Rum), denom: Rum };
+    }
+    const root = Math.sqrt(Math.max(1e-6, Rum * Rum - coord2));
+    const rootEdge = Math.sqrt(Math.max(1e-6, Rum * Rum - edge2));
+    return { s: coord2 / (Rum + root), sEdge: edge2 / (Rum + rootEdge), denom: root };
+  }
+
+  /**
+   * 计算任意坐标 (xUm, yUm) 处的开口归属、残胶厚度 hNm (nm) 及梯度 (dhdx, dhdy) (nm/μm)
+   */
+  function evaluateFilmThickness(xUm, yUm, params) {
+    const { geometry, profileDir, diameter, radiusR, wedgeAngle, angleDeg, gapH0 } = params;
+    const isConvex = profileDir !== 'concave';
+    const halfD = diameter * 0.5;
+    const a2 = halfD * halfD;
+    const rad = (angleDeg * Math.PI) / 180;
+    const cosA = Math.cos(rad);
+    const sinA = Math.sin(rad);
+    const u = xUm * cosA + yUm * sinA;
+    const v = -xUm * sinA + yUm * cosA;
+    const Rum = radiusR * 1000.0;
+    const UM_TO_NM = 1000.0;
+
+    // 椭球形貌使用真实椭圆边界，其余 4 种形貌使用直径 D 的圆形开口边界
+    if (geometry === 'ellipsoidal') {
+      const { bx, by, hPeakUm } = getEllipsoidParams(params);
+      const rho2 = (u * u) / (bx * bx) + (v * v) / (by * by);
+      if (rho2 > 1.0) return { inside: false, hNm: 0, dhdx: 0, dhdy: 0 };
+
+      const sign = isConvex ? -1 : 1;
+      const sagUm = isConvex ? hPeakUm * (1.0 - rho2) : hPeakUm * rho2;
+      const dhdu = sign * (2.0 * hPeakUm * u / (bx * bx)) * UM_TO_NM;
+      const dhdv = sign * (2.0 * hPeakUm * v / (by * by)) * UM_TO_NM;
+      return {
+        inside: true,
+        hNm: Math.max(0, sagUm) * UM_TO_NM + gapH0,
+        dhdx: dhdu * cosA - dhdv * sinA,
+        dhdy: dhdu * sinA + dhdv * cosA,
+      };
+    }
+
+    const r2 = xUm * xUm + yUm * yUm;
+    if (r2 > a2) return { inside: false, hNm: 0, dhdx: 0, dhdy: 0 };
+
+    const useParaxial = isParaxialFallback(params);
+    if (geometry === 'spherical') {
+      const { s, sEdge, denom } = computeCapSag(r2, a2, Rum, useParaxial);
+      const sign = isConvex ? -1 : 1;
+      const sagUm = isConvex ? Math.max(0, sEdge - s) : s;
+      return {
+        inside: true,
+        hNm: sagUm * UM_TO_NM + gapH0,
+        dhdx: sign * (xUm / denom) * UM_TO_NM,
+        dhdy: sign * (yUm / denom) * UM_TO_NM,
+      };
+    }
+
+    if (geometry === 'cylindrical') {
+      const u2 = Math.min(a2, u * u);
+      const { s, sEdge, denom } = computeCapSag(u2, a2, Rum, useParaxial);
+      const sign = isConvex ? -1 : 1;
+      const sagUm = isConvex ? Math.max(0, sEdge - s) : s;
+      const dhdu = sign * (u / denom) * UM_TO_NM;
+      return { inside: true, hNm: sagUm * UM_TO_NM + gapH0, dhdx: dhdu * cosA, dhdy: dhdu * sinA };
+    }
+
+    if (geometry === 'saddle') {
+      const sign = isConvex ? 1 : -1;
+      const sagUm = (a2 + sign * (u * u - v * v)) / (2.0 * Rum);
+      const dhdu = sign * (u / Rum) * UM_TO_NM;
+      const dhdv = -sign * (v / Rum) * UM_TO_NM;
+      return {
+        inside: true,
+        hNm: Math.max(0, sagUm) * UM_TO_NM + gapH0,
+        dhdx: dhdu * cosA - dhdv * sinA,
+        dhdy: dhdu * sinA + dhdv * cosA,
+      };
+    }
+
+    // 劈尖（线性斜坡残胶）
+    const tanA = Math.tan(wedgeAngle * 1e-3);
+    const distUm = isConvex ? Math.max(0, u + halfD) : Math.max(0, halfD - u);
+    const dhdu = (isConvex ? 1 : -1) * tanA * UM_TO_NM;
+    return { inside: true, hNm: distUm * tanA * UM_TO_NM + gapH0, dhdx: dhdu * cosA, dhdy: dhdu * sinA };
+  }
+
+  // =========================================================================
+  // 5. 单点探针探测与全局 AOI 指标汇总
+  // =========================================================================
+
+  /** 计算视场任意点（含开口内残胶区与开口外厚胶区）的实时物理量 */
+  function evaluatePointTelemetry(xUm, yUm, params) {
+    const th = evaluateFilmThickness(xUm, yUm, params);
+    const sub = getSubstrateOptics(params);
+    const lambda = params.lightMode === 'white' ? 550 : params.wavelength;
+
+    // 开口外侧：10–240 μm 厚光刻胶层（非相干吸收多反射）
+    if (!th.inside) {
+      const hOutUm = params.outerThickness || 50.0;
+      const hOutNm = hOutUm * 1000.0;
+      const opdOutNm = 2.0 * params.refractiveIndex * hOutNm;
+      const rOut = params.lightMode === 'white'
+        ? getWhiteLightBundle(params.refractiveIndex, params.substrate, params.absorptionPct, hOutUm).outerPhotopicR
+        : sub.rOuterMono;
+      return { inside: false, xUm, yUm, rUm: Math.hypot(xUm, yUm), hUm: hOutUm, opdNm: opdOutNm, orderK: opdOutNm / lambda, reflectance: rOut };
+    }
+
+    // 开口内部：相干三层吸收艾里反射
+    const opdNm = 2.0 * params.refractiveIndex * th.hNm;
+    const reflectance = params.lightMode === 'white'
+      ? sampleWhiteBundle(th.hNm, params.refractiveIndex, params.substrate, params.absorptionPct, params.outerThickness).reflectance
+      : evaluateAiryReflectance(th.hNm, params.refractiveIndex, params.wavelength, sub);
+
+    return { inside: true, xUm, yUm, rUm: Math.hypot(xUm, yUm), hUm: th.hNm / 1000.0, opdNm, orderK: opdNm / lambda, reflectance };
+  }
+
+  /** 汇总当前参数下开口内的峰值胶厚、总干涉级数、反射率极值与 Michelson 条纹对比度 V */
+  function computeOpticalMetrics(params) {
+    const sub = getSubstrateOptics(params);
+    const halfD = params.diameter * 0.5;
+    const lambdaNm = params.lightMode === 'white' ? 550 : params.wavelength;
+
+    // 1) 在中心与径向圆环采样，确定开口内厚度范围 [hMinNm, hMaxNm]
+    let hMaxNm = 0;
+    let hMinNm = Infinity;
+    const probeH = (x, y) => {
+      const t = evaluateFilmThickness(x, y, params);
+      if (t.inside) {
+        if (t.hNm > hMaxNm) hMaxNm = t.hNm;
+        if (t.hNm < hMinNm) hMinNm = t.hNm;
+      }
+    };
+    probeH(0, 0);
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      for (const frac of [0.25, 0.5, 0.75, 0.995]) {
+        probeH(halfD * frac * Math.cos(a), halfD * frac * Math.sin(a));
+      }
+    }
+    if (!Number.isFinite(hMinNm)) hMinNm = 0;
+
+    // 2) 在实际厚度区间内扫描精确反射率极值 [R_min, R_max] 与可见度 V
+    const deltaHNm = Math.max(0, hMaxNm - hMinNm);
+    const totalOrders = (2.0 * params.refractiveIndex * deltaHNm) / lambdaNm;
+    let rMinVal = 1.0, rMaxVal = 0.0;
+    for (let i = 0; i <= 160; i++) {
+      const hTest = hMinNm + (i / 160) * deltaHNm;
+      const rTest = params.lightMode === 'white'
+        ? sampleWhiteBundle(hTest, params.refractiveIndex, params.substrate, params.absorptionPct, params.outerThickness).reflectance
+        : evaluateAiryReflectance(hTest, params.refractiveIndex, params.wavelength, sub);
+      if (rTest < rMinVal) rMinVal = rTest;
+      if (rTest > rMaxVal) rMaxVal = rTest;
+    }
+
+    const vis = (rMaxVal + rMinVal) > 1e-6 ? ((rMaxVal - rMinVal) / (rMaxVal + rMinVal)) * 100 : 0;
+    return {
+      hMaxUm: `${(hMaxNm / 1000).toFixed(2)} μm`,
+      totalOrders: `${totalOrders.toFixed(1)} 级`,
+      reflRange: `${(rMinVal * 100).toFixed(1)}% ~ ${(rMaxVal * 100).toFixed(1)}%`,
+      visibility: `${vis.toFixed(1)}%`,
+    };
+  }
+
+  Object.assign(NR, {
+    GEOMETRIES,
+    WAVELENGTH_PRESETS,
+    INTENSITY_PRESETS,
+    REFRACTIVE_PRESETS,
+    ABSORPTION_PRESETS,
+    DIAMETER_PRESETS,
+    RADIUS_R_PRESETS,
+    OUTER_THICKNESS_PRESETS,
+    getRadiusRConfig,
+    SUBSTRATE_MATERIALS,
+    DEFAULT_PARAMS,
+    FIXED_STAGE_DIAMETER_UM,
+    WHITE_LUT_SIZE,
+    MAX_WHITE_H_NM,
+    getSubstrateOptics,
+    getEllipsoidParams,
+    isParaxialFallback,
+    wavelengthToRGB,
+    getWhiteLightBundle,
+    sampleWhiteBundle,
+    evaluateAiryReflectance,
+    evaluateIncoherentReflectance,
+    evaluateFilmThickness,
+    evaluatePointTelemetry,
+    computeOpticalMetrics,
+  });
+})(window);
+
+</script>
+<script>
+/**
+ * renderer.js
+ * 半导体 AOI 明场干涉图样与辅助诊断图表渲染器
+ *
+ * 包含 4 个渲染模块：
+ *   1. 主干涉视场（WebGL1/2 通用 GLSL ES 1.00 + 显式 VBO，含安全 Canvas 2D 回退）
+ *      - 单色光：按绝对反射率 × 入射光强输出 0–255 纯线性灰度
+ *      - 复色白光：按 D65 光谱积分输出真实 RGB 彩色
+ *   2. 交互叠加层（自适应微米比例尺、测微十字丝、开口轮廓、拖拽卡尺、悬停探针）
+ *   3. 薄膜纵向截面示意图（严格线性纵轴：全景 0–250μm / 开口 0–10μm）
+ *   4. 径向绝对反射率分布曲线 R(x)（无归一化，纵轴自适应百分比缩放）
+ */
+
+(function (global) {
+  'use strict';
+  const NR = global.NewtonsRings;
+  const {
+    WHITE_LUT_SIZE,
+    MAX_WHITE_H_NM,
+    FIXED_STAGE_DIAMETER_UM,
+    getSubstrateOptics,
+    getEllipsoidParams,
+    isParaxialFallback,
+    wavelengthToRGB,
+    getWhiteLightBundle,
+    sampleWhiteBundle,
+    evaluateAiryReflectance,
+    evaluateIncoherentReflectance,
+    evaluateFilmThickness,
+  } = NR;
+
+  const GEO_INDEX = { spherical: 0, ellipsoidal: 1, cylindrical: 2, saddle: 3, wedge: 4 };
+
+  // =========================================================================
+  // 1. WebGL1/2 通用着色器（GLSL ES 1.00，兼顾桌面与手机 GPU）
+  // =========================================================================
+
+  const VERT_SRC = `
+attribute vec2 aPos;
+void main() {
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}
+`;
+
+  const FRAG_SRC = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+uniform vec2 uResolution;
+uniform float uUmPerPx;
+uniform float uDiameter;
+uniform float uWavelength;
+uniform float uRefractiveIndex;
+uniform float uRadiusR;
+uniform float uAspectRatio;
+uniform float uWedgeAngle;
+uniform float uAngleRad;
+uniform float uGapH0;
+uniform int uGeometry;
+uniform int uIsConvex;
+uniform int uLightMode;
+uniform int uUseParaxial;
+
+// 三层吸收艾里模型参数与 AOI 曝光增益
+uniform float uR01Mag;
+uniform float uR01Sq;
+uniform float uR12Mag;
+uniform float uPhaseNum;
+uniform float uPhaseDen;
+uniform float uAlphaPerNm;
+uniform float uROuter;
+uniform float uIncidentGain;
+
+// D65 白光吸收艾里 RGB 查找表（厚度 0..MAX_WHITE_H nm）
+uniform vec3 uWhiteOuterSRGB;
+uniform vec3 uWhiteMeanSRGB;
+uniform sampler2D uWhiteLut;
+
+const float PI = 3.14159265358979323846;
+const float UM_TO_NM = 1000.0;
+const float MAX_WHITE_H = ${MAX_WHITE_H_NM.toFixed(1)};
+
+// 白光 RGB 在线性光强空间施加曝光增益，保持色相准确
+vec3 scaleSRGBExposure(vec3 srgb, float gain) {
+  vec3 lin = pow(max(srgb, vec3(0.0)), vec3(2.2)) * gain;
+  return pow(clamp(lin, 0.0, 1.0), vec3(1.0 / 2.2));
+}
+
+// 计算椭球残胶半轴 (bx, by) 与峰值高度 hPeak（μm）
+vec3 getEllipsoidInfo() {
+  float halfD = uDiameter * 0.5;
+  float Rum = uRadiusR * 1000.0;
+  float ratio = max(0.3, uAspectRatio);
+  if (ratio >= 1.0) {
+    return vec3(halfD / sqrt(ratio), halfD, (halfD * halfD) / (2.0 * Rum * ratio));
+  }
+  return vec3(halfD, halfD * sqrt(ratio), (halfD * halfD) / (2.0 * Rum));
+}
+
+// 开口边界有符号像素距离（<0 位于开口内，>0 位于开口外厚胶区）
+float footprintEdgePx(vec2 pUm) {
+  float halfD = uDiameter * 0.5;
+  if (uGeometry == 1) {
+    float cosA = cos(uAngleRad);
+    float sinA = sin(uAngleRad);
+    float u = pUm.x * cosA + pUm.y * sinA;
+    float v = -pUm.x * sinA + pUm.y * cosA;
+    vec3 ell = getEllipsoidInfo();
+    float rho = length(vec2(u / ell.x, v / ell.y));
+    float gradNorm = length(vec2(u / (ell.x * ell.x), v / (ell.y * ell.y)));
+    float distUm = (rho > 1e-5 && gradNorm > 1e-6) ? ((rho - 1.0) * rho / gradNorm) : -min(ell.x, ell.y);
+    return distUm / uUmPerPx;
+  }
+  return (length(pUm) - halfD) / uUmPerPx;
+}
+
+// 计算开口内任意点的残胶厚度与空间梯度：vec3(hNm, dhdx, dhdy)
+vec3 evalThickness(vec2 pUm) {
+  float halfD = uDiameter * 0.5;
+  float a2 = halfD * halfD;
+  float cosA = cos(uAngleRad);
+  float sinA = sin(uAngleRad);
+  float u = pUm.x * cosA + pUm.y * sinA;
+  float v = -pUm.x * sinA + pUm.y * cosA;
+  float Rum = uRadiusR * 1000.0;
+
+  if (uGeometry == 0) {
+    float r2 = min(a2, dot(pUm, pUm));
+    float sUm, sEdgeUm;
+    vec2 ds;
+    if (uUseParaxial == 1) {
+      sUm = r2 / (2.0 * Rum); sEdgeUm = a2 / (2.0 * Rum); ds = pUm / Rum;
+    } else {
+      float root = sqrt(max(1e-6, Rum * Rum - r2));
+      float rootEdge = sqrt(max(1e-6, Rum * Rum - a2));
+      sUm = r2 / (Rum + root); sEdgeUm = a2 / (Rum + rootEdge); ds = pUm / root;
+    }
+    float signDir = (uIsConvex == 1) ? -1.0 : 1.0;
+    float sagUm = (uIsConvex == 1) ? max(0.0, sEdgeUm - sUm) : sUm;
+    return vec3(sagUm * UM_TO_NM + uGapH0, signDir * ds.x * UM_TO_NM, signDir * ds.y * UM_TO_NM);
+  } else if (uGeometry == 1) {
+    vec3 ell = getEllipsoidInfo();
+    float rho2 = min(1.0, (u * u) / (ell.x * ell.x) + (v * v) / (ell.y * ell.y));
+    float signDir = (uIsConvex == 1) ? -1.0 : 1.0;
+    float sagUm = (uIsConvex == 1) ? (ell.z * (1.0 - rho2)) : (ell.z * rho2);
+    float dhdu = signDir * (2.0 * ell.z * u / (ell.x * ell.x)) * UM_TO_NM;
+    float dhdv = signDir * (2.0 * ell.z * v / (ell.y * ell.y)) * UM_TO_NM;
+    return vec3(max(0.0, sagUm) * UM_TO_NM + uGapH0, dhdu * cosA - dhdv * sinA, dhdu * sinA + dhdv * cosA);
+  } else if (uGeometry == 2) {
+    float u2 = min(a2, u * u);
+    float sUm, sEdgeUm, dsu;
+    if (uUseParaxial == 1) {
+      sUm = u2 / (2.0 * Rum); sEdgeUm = a2 / (2.0 * Rum); dsu = u / Rum;
+    } else {
+      float root = sqrt(max(1e-6, Rum * Rum - u2));
+      float rootEdge = sqrt(max(1e-6, Rum * Rum - a2));
+      sUm = u2 / (Rum + root); sEdgeUm = a2 / (Rum + rootEdge); dsu = u / root;
+    }
+    float signDir = (uIsConvex == 1) ? -1.0 : 1.0;
+    float sagUm = (uIsConvex == 1) ? max(0.0, sEdgeUm - sUm) : sUm;
+    float dhdu = signDir * dsu * UM_TO_NM;
+    return vec3(sagUm * UM_TO_NM + uGapH0, dhdu * cosA, dhdu * sinA);
+  } else if (uGeometry == 3) {
+    float signDir = (uIsConvex == 1) ? 1.0 : -1.0;
+    float sagUm = (a2 + signDir * (u * u - v * v)) / (2.0 * Rum);
+    float dhdu = signDir * (u / Rum) * UM_TO_NM;
+    float dhdv = -signDir * (v / Rum) * UM_TO_NM;
+    return vec3(max(0.0, sagUm) * UM_TO_NM + uGapH0, dhdu * cosA - dhdv * sinA, dhdu * sinA + dhdv * cosA);
+  } else {
+    float tanA = tan(uWedgeAngle * 0.001);
+    float distUm = (uIsConvex == 1) ? max(0.0, u + halfD) : max(0.0, halfD - u);
+    float dhdu = ((uIsConvex == 1) ? 1.0 : -1.0) * tanA * UM_TO_NM;
+    return vec3(distUm * tanA * UM_TO_NM + uGapH0, dhdu * cosA, dhdu * sinA);
+  }
+}
+
+// 精确三层吸收相干艾里反射率
+float airyReflAt(vec2 pUm) {
+  float hNm = max(0.0, evalThickness(pUm).x);
+  float beta = (4.0 * PI * uRefractiveIndex * hNm) / uWavelength;
+  float rho = uR12Mag * exp(-uAlphaPerNm * hNm);
+  float rho2 = rho * rho;
+  float twoR01Rho = 2.0 * uR01Mag * rho;
+  float num = uR01Sq + rho2 + twoR01Rho * cos(beta + uPhaseNum);
+  float den = 1.0 + uR01Sq * rho2 + twoR01Rho * cos(beta + uPhaseDen);
+  return clamp(num / max(1e-8, den), 0.0, 1.0);
+}
+
+// 含吸收非相干多反射均值（用于极密条纹抗锯齿收敛）
+float incoherentReflAt(float hNm) {
+  float R12t = (uR12Mag * uR12Mag) * exp(-2.0 * uAlphaPerNm * max(0.0, hNm));
+  return clamp(uR01Sq + ((1.0 - uR01Sq) * (1.0 - uR01Sq) * R12t) / max(1e-8, 1.0 - uR01Sq * R12t), 0.0, 1.0);
+}
+
+vec3 evalWhiteTap(vec2 pUm) {
+  float t = clamp(max(0.0, evalThickness(pUm).x) / MAX_WHITE_H, 0.0, 1.0);
+  return texture2D(uWhiteLut, vec2(t, 0.5)).rgb;
+}
+
+void main() {
+  vec2 pUm = (gl_FragCoord.xy - uResolution * 0.5) * uUmPerPx;
+  float edgePx = footprintEdgePx(pUm);
+
+  // 1) 开口外侧厚光刻胶区域（10–240 μm）：单色光同步 0–255 灰阶，白光同步 RGB 彩色
+  vec3 outerBase = (uLightMode == 0)
+    ? vec3(clamp(uROuter * uIncidentGain, 0.0, 1.0))
+    : scaleSRGBExposure(uWhiteOuterSRGB, uIncidentGain);
+  vec2 gridCoord = abs(fract(pUm * 0.05 + 0.5) - 0.5) / (0.05 * uUmPerPx);
+  float gridLine = 1.0 - smoothstep(0.0, 1.25, min(gridCoord.x, gridCoord.y));
+  vec3 bgCol = mix(outerBase, vec3(0.55), gridLine * 0.045);
+
+  if (edgePx > 2.5) {
+    gl_FragColor = vec4(bgCol, 1.0);
+    return;
+  }
+
+  // 2) 开口内部残胶干涉区域（4-tap 旋转网格超采样 + 无旁瓣高斯 PSF 消除摩尔纹）
+  vec3 filmColor;
+  vec3 thC = evalThickness(pUm);
+  if (uLightMode == 0) {
+    float rExact = 0.25 * (
+      airyReflAt(pUm + vec2(-0.375, -0.125) * uUmPerPx) +
+      airyReflAt(pUm + vec2( 0.125, -0.375) * uUmPerPx) +
+      airyReflAt(pUm + vec2( 0.375,  0.125) * uUmPerPx) +
+      airyReflAt(pUm + vec2(-0.125,  0.375) * uUmPerPx)
+    );
+    float gx = (4.0 * PI * uRefractiveIndex * thC.y * uUmPerPx) / uWavelength;
+    float gy = (4.0 * PI * uRefractiveIndex * thC.z * uUmPerPx) / uWavelength;
+    float aa = exp(-0.5 * 0.22 * (gx * gx + gy * gy));
+    float refl = mix(incoherentReflAt(thC.x), rExact, aa);
+    filmColor = vec3(clamp(refl * uIncidentGain, 0.0, 1.0));
+  } else {
+    vec3 rgbWhite = 0.25 * (
+      evalWhiteTap(pUm + vec2(-0.375, -0.125) * uUmPerPx) +
+      evalWhiteTap(pUm + vec2( 0.125, -0.375) * uUmPerPx) +
+      evalWhiteTap(pUm + vec2( 0.375,  0.125) * uUmPerPx) +
+      evalWhiteTap(pUm + vec2(-0.125,  0.375) * uUmPerPx)
+    );
+    float opdGradPx = 2.0 * uRefractiveIndex * length(thC.yz) * uUmPerPx;
+    float washout = smoothstep(140.0, 420.0, opdGradPx);
+    filmColor = scaleSRGBExposure(mix(rgbWhite, uWhiteMeanSRGB, washout), uIncidentGain);
+  }
+
+  // 3) 开口垂直侧壁柔和抗锯齿边界与微弱侧壁阴影
+  float insideMask = 1.0 - smoothstep(-0.75, 0.75, edgePx);
+  float wallShadow = exp(-pow(edgePx / 0.85, 2.0)) * 0.32;
+  gl_FragColor = vec4(mix(bgCol, filmColor, insideMask) * (1.0 - wallShadow), 1.0);
+}
+`;
+
+  // =========================================================================
+  // 2. 主渲染器类
+  // =========================================================================
+
+  class InterferogramRenderer {
+    constructor(glCanvas, overlayCanvas, profileCanvas, intensityCanvas) {
+      this.glCanvas = glCanvas;
+      this.overlayCanvas = overlayCanvas;
+      this.profileCanvas = profileCanvas;
+      this.intensityCanvas = intensityCanvas;
+
+      this.gl = null;
+      this.program = null;
+      this.uniforms = {};
+      this.texWhite = null;
+      this.uploadedWhiteKey = '';
+      this.useWebGL = false;
+      this.layout = { cssWidth: 600, cssHeight: 400, dpr: 1, umPerPxCss: 0.5 };
+
+      this._initWebGL();
+    }
+
+    /** 初始化 WebGL2/WebGL1 上下文与显式全屏四边形 VBO；失败时安全替换为 2D 画布 */
+    _initWebGL() {
+      let acquired = false;
+      try {
+        const opts = { antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' };
+        const gl = this.glCanvas.getContext('webgl2', opts)
+          || this.glCanvas.getContext('webgl', opts)
+          || this.glCanvas.getContext('experimental-webgl', opts);
+        if (!gl) return;
+        acquired = true;
+
+        const vs = this._compileShader(gl, gl.VERTEX_SHADER, VERT_SRC);
+        const fs = this._compileShader(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
+        if (!vs || !fs) { this._resetCanvasFor2DFallback(); return; }
+
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+          console.warn('WebGL link error:', gl.getProgramInfoLog(prog));
+          this._resetCanvasFor2DFallback();
+          return;
+        }
+
+        // 绑定全屏四边形顶点缓冲（避免移动端 GPU 无属性 drawArrays 黑屏）
+        const vbo = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        const aPosLoc = gl.getAttribLocation(prog, 'aPos');
+        gl.enableVertexAttribArray(aPosLoc);
+        gl.vertexAttribPointer(aPosLoc, 2, gl.FLOAT, false, 0, 0);
+
+        this.gl = gl;
+        this.program = prog;
+        this.vbo = vbo;
+        this.aPosLoc = aPosLoc;
+        this.useWebGL = true;
+
+        const uNames = [
+          'uResolution', 'uUmPerPx', 'uDiameter', 'uWavelength', 'uRefractiveIndex',
+          'uRadiusR', 'uAspectRatio', 'uWedgeAngle', 'uAngleRad', 'uGapH0',
+          'uGeometry', 'uIsConvex', 'uLightMode', 'uUseParaxial',
+          'uR01Mag', 'uR01Sq', 'uR12Mag', 'uPhaseNum', 'uPhaseDen',
+          'uAlphaPerNm', 'uROuter', 'uIncidentGain',
+          'uWhiteOuterSRGB', 'uWhiteMeanSRGB', 'uWhiteLut',
+        ];
+        for (let i = 0; i < uNames.length; i++) {
+          this.uniforms[uNames[i]] = gl.getUniformLocation(prog, uNames[i]);
+        }
+
+        this.texWhite = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, this.texWhite);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      } catch (err) {
+        console.warn('WebGL unavailable, falling back to Canvas 2D:', err);
+        this.useWebGL = false;
+        if (acquired) this._resetCanvasFor2DFallback();
+      }
+    }
+
+    /** 若 WebGL 上下文已锁定画布但编译失败，替换全新 <canvas> 以保证 2D 上下文可用 */
+    _resetCanvasFor2DFallback() {
+      this.useWebGL = false;
+      this.gl = null;
+      const old = this.glCanvas;
+      if (!old || !old.parentNode) return;
+      const fresh = document.createElement('canvas');
+      fresh.id = old.id;
+      fresh.setAttribute('aria-label', old.getAttribute('aria-label') || '');
+      old.parentNode.replaceChild(fresh, old);
+      this.glCanvas = fresh;
+    }
+
+    _compileShader(gl, type, src) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, src);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.warn('Shader compile error:', gl.getShaderInfoLog(shader));
+        return null;
+      }
+      return shader;
+    }
+
+    /** 同步所有画布的高 DPI 像素尺寸与物理缩放比例 (μm/px) */
+    resize(params) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = this.glCanvas.parentElement.getBoundingClientRect();
+      const cssW = Math.max(240, Math.round(rect.width));
+      const cssH = Math.max(240, Math.round(rect.height));
+      const pxW = Math.round(cssW * dpr);
+      const pxH = Math.round(cssH * dpr);
+
+      for (const c of [this.glCanvas, this.overlayCanvas]) {
+        if (c.width !== pxW || c.height !== pxH) { c.width = pxW; c.height = pxH; }
+      }
+
+      const stageUm = params.fitMode === 'fixed' ? FIXED_STAGE_DIAMETER_UM : params.diameter * 1.18;
+      const umPerPxCss = stageUm / (Math.min(cssW, cssH) * 0.90);
+      this.layout = { cssWidth: cssW, cssHeight: cssH, pxWidth: pxW, pxHeight: pxH, dpr, umPerPxCss, umPerPxDevice: umPerPxCss / dpr };
+
+      for (const c of [this.profileCanvas, this.intensityCanvas]) {
+        const r = c.parentElement.getBoundingClientRect();
+        const w = Math.max(180, Math.round(r.width * dpr));
+        const h = Math.max(120, Math.round(r.height * dpr));
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      }
+    }
+
+    cssToPhysical(cssX, cssY) {
+      const { cssWidth, cssHeight, umPerPxCss } = this.layout;
+      return { xUm: (cssX - cssWidth * 0.5) * umPerPxCss, yUm: (cssHeight * 0.5 - cssY) * umPerPxCss };
+    }
+
+    physicalToCss(xUm, yUm) {
+      const { cssWidth, cssHeight, umPerPxCss } = this.layout;
+      return { x: cssWidth * 0.5 + xUm / umPerPxCss, y: cssHeight * 0.5 - yUm / umPerPxCss };
+    }
+
+    /** 统一触发全部 4 个视图的重绘 */
+    renderAll(params, interactionState) {
+      this.resize(params);
+      if (this.useWebGL) this._renderWebGL(params);
+      else this._renderCanvas2DFallback(params);
+      this._renderOverlay(params, interactionState);
+      this._renderCrossSection(params);
+      this._renderReflectanceCurve(params, interactionState);
+    }
+
+    // -----------------------------------------------------------------------
+    // 2.1 主干涉视场渲染（WebGL GPU 加速 + Canvas 2D 回退）
+    // -----------------------------------------------------------------------
+
+    _renderWebGL(params) {
+      const gl = this.gl;
+      const { pxWidth, pxHeight, umPerPxDevice } = this.layout;
+      gl.viewport(0, 0, pxWidth, pxHeight);
+      gl.useProgram(this.program);
+
+      const sub = getSubstrateOptics(params);
+      const wb = getWhiteLightBundle(params.refractiveIndex, params.substrate, params.absorptionPct, params.outerThickness);
+      const u = this.uniforms;
+
+      // 仅在白光缓存键变化时重新上传 1D 光谱查找表纹理
+      if (this.uploadedWhiteKey !== wb.key) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.texWhite);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, WHITE_LUT_SIZE, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, wb.lut);
+        this.uploadedWhiteKey = wb.key;
+      }
+
+      gl.uniform2f(u.uResolution, pxWidth, pxHeight);
+      gl.uniform1f(u.uUmPerPx, umPerPxDevice);
+      gl.uniform1f(u.uDiameter, params.diameter);
+      gl.uniform1f(u.uWavelength, params.wavelength);
+      gl.uniform1f(u.uRefractiveIndex, params.refractiveIndex);
+      gl.uniform1f(u.uRadiusR, params.radiusR);
+      gl.uniform1f(u.uAspectRatio, params.aspectRatio);
+      gl.uniform1f(u.uWedgeAngle, params.wedgeAngle);
+      gl.uniform1f(u.uAngleRad, (params.angleDeg * Math.PI) / 180);
+      gl.uniform1f(u.uGapH0, params.gapH0);
+
+      gl.uniform1i(u.uGeometry, GEO_INDEX[params.geometry] !== undefined ? GEO_INDEX[params.geometry] : 0);
+      gl.uniform1i(u.uIsConvex, params.profileDir !== 'concave' ? 1 : 0);
+      gl.uniform1i(u.uLightMode, params.lightMode === 'white' ? 1 : 0);
+      gl.uniform1i(u.uUseParaxial, isParaxialFallback(params) ? 1 : 0);
+
+      gl.uniform1f(u.uR01Mag, sub.r01Mag);
+      gl.uniform1f(u.uR01Sq, sub.R01);
+      gl.uniform1f(u.uR12Mag, sub.r12Mag);
+      gl.uniform1f(u.uPhaseNum, sub.phaseNum);
+      gl.uniform1f(u.uPhaseDen, sub.phaseDen);
+      gl.uniform1f(u.uAlphaPerNm, sub.alphaPerNm);
+      gl.uniform1f(u.uROuter, sub.rOuterMono);
+      gl.uniform1f(u.uIncidentGain, params.incidentIntensity || 1.0);
+      gl.uniform3f(u.uWhiteOuterSRGB, wb.outerSRGB[0], wb.outerSRGB[1], wb.outerSRGB[2]);
+      gl.uniform3f(u.uWhiteMeanSRGB, wb.meanSRGB[0], wb.meanSRGB[1], wb.meanSRGB[2]);
+
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.texWhite);
+      gl.uniform1i(u.uWhiteLut, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+      gl.enableVertexAttribArray(this.aPosLoc);
+      gl.vertexAttribPointer(this.aPosLoc, 2, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    _renderCanvas2DFallback(params) {
+      const ctx = this.glCanvas.getContext('2d');
+      if (!ctx) return;
+      const { pxWidth: w, pxHeight: h, umPerPxDevice } = this.layout;
+      const img = ctx.createImageData(w, h);
+      const data = img.data;
+      const sub = getSubstrateOptics(params);
+      const wb = getWhiteLightBundle(params.refractiveIndex, params.substrate, params.absorptionPct, params.outerThickness);
+      const isWhite = params.lightMode === 'white';
+      const gain = params.incidentIntensity || 1.0;
+      const cx = w * 0.5, cy = h * 0.5;
+      const kPhase = (4 * Math.PI * params.refractiveIndex) / params.wavelength;
+      const scaleCh = (c255) => Math.round(Math.pow(Math.min(1, Math.max(0, Math.pow(Math.max(0, c255 / 255), 2.2) * gain)), 1 / 2.2) * 255);
+
+      const extMono = Math.round(Math.max(0, Math.min(1, sub.rOuterMono * gain)) * 255);
+      const extRGB = isWhite
+        ? [scaleCh(wb.outerSRGB[0] * 255), scaleCh(wb.outerSRGB[1] * 255), scaleCh(wb.outerSRGB[2] * 255)]
+        : [extMono, extMono, extMono];
+
+      for (let py = 0; py < h; py++) {
+        const yUm = (cy - py) * umPerPxDevice;
+        for (let px = 0; px < w; px++) {
+          const xUm = (px - cx) * umPerPxDevice;
+          const idx = (py * w + px) * 4;
+          const th = evaluateFilmThickness(xUm, yUm, params);
+
+          if (!th.inside) {
+            data[idx] = extRGB[0]; data[idx + 1] = extRGB[1]; data[idx + 2] = extRGB[2]; data[idx + 3] = 255;
+          } else if (!isWhite) {
+            const rExact = evaluateAiryReflectance(th.hNm, params.refractiveIndex, params.wavelength, sub);
+            const gx = kPhase * th.dhdx * umPerPxDevice;
+            const gy = kPhase * th.dhdy * umPerPxDevice;
+            const aa = Math.exp(-0.5 * 0.22 * (gx * gx + gy * gy));
+            const rLocalMean = evaluateIncoherentReflectance(th.hNm, sub);
+            const g255 = Math.round(Math.max(0, Math.min(1, (rLocalMean + (rExact - rLocalMean) * aa) * gain)) * 255);
+            data[idx] = g255; data[idx + 1] = g255; data[idx + 2] = g255; data[idx + 3] = 255;
+          } else {
+            const s = sampleWhiteBundle(th.hNm, params.refractiveIndex, params.substrate, params.absorptionPct, params.outerThickness);
+            data[idx] = scaleCh(s.r); data[idx + 1] = scaleCh(s.g); data[idx + 2] = scaleCh(s.b); data[idx + 3] = 255;
+          }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    // -----------------------------------------------------------------------
+    // 2.2 视场测微叠加层（十字丝、开口虚线框、比例尺、卡尺、探针光标）
+    // -----------------------------------------------------------------------
+
+    _renderOverlay(params, interaction) {
+      const ctx = this.overlayCanvas.getContext('2d');
+      const { cssWidth: w, cssHeight: h, dpr, umPerPxCss } = this.layout;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w * 0.5, cy = h * 0.5;
+      const radiusPx = (params.diameter * 0.5) / umPerPxCss;
+
+      // 1) 自适应微米测微十字丝
+      if (params.showReticle) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
+        ctx.lineWidth = 1;
+        const ext = radiusPx + 14;
+        ctx.beginPath();
+        ctx.moveTo(cx - ext, cy); ctx.lineTo(cx + ext, cy);
+        ctx.moveTo(cx, cy - ext); ctx.lineTo(cx, cy + ext);
+        ctx.stroke();
+
+        const minorStepUm = [1, 2, 5, 10, 20, 50].find((s) => s / umPerPxCss >= 12) || 10;
+        const maxSteps = Math.floor((params.diameter * 0.5) / minorStepUm);
+        for (let i = -maxSteps; i <= maxSteps; i++) {
+          if (i === 0) continue;
+          const off = (i * minorStepUm) / umPerPxCss;
+          const len = i % 5 === 0 ? 6 : 3.5;
+          ctx.strokeStyle = i % 5 === 0 ? 'rgba(255, 255, 255, 0.52)' : 'rgba(255, 255, 255, 0.28)';
+          ctx.beginPath();
+          ctx.moveTo(cx + off, cy - len); ctx.lineTo(cx + off, cy + len);
+          ctx.moveTo(cx - len, cy + off); ctx.lineTo(cx + len, cy + off);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 2) 开口边缘轮廓虚线与直径标注胶囊
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.42)';
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1;
+      if (params.geometry === 'ellipsoidal') {
+        const { bx, by } = getEllipsoidParams(params);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(-(params.angleDeg * Math.PI) / 180);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, bx / umPerPxCss, by / umPerPxCss, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radiusPx + 0.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      const labelY = Math.max(22, cy - radiusPx - 14);
+      const dimLabel = `⌀ D = ${Math.round(params.diameter)} μm`;
+      ctx.font = '600 11px "Cascadia Code", Consolas, monospace';
+      const tw = ctx.measureText(dimLabel).width;
+      ctx.fillStyle = 'rgba(7, 11, 19, 0.72)';
+      this._roundRect(ctx, cx - tw * 0.5 - 7, labelY - 11, tw + 14, 17, 5);
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(dimLabel, cx, labelY + 1);
+      ctx.restore();
+
+      // 3) 左上角自适应比例尺
+      if (params.showScale) {
+        const chosenUm = [1, 2, 5, 10, 20, 50, 100].find((c) => {
+          const px = c / umPerPxCss;
+          return px >= 56 && px <= 135;
+        }) || 20;
+        const barPx = chosenUm / umPerPxCss;
+        const sx = 16, sy = 26;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(7, 11, 19, 0.78)';
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+        ctx.lineWidth = 1;
+        this._roundRect(ctx, sx - 6, sy - 16, barPx + 18, 32, 6);
+        ctx.fill(); ctx.stroke();
+
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx + 3, sy + 6); ctx.lineTo(sx + 3 + barPx, sy + 6);
+        ctx.moveTo(sx + 3, sy + 2); ctx.lineTo(sx + 3, sy + 10);
+        ctx.moveTo(sx + 3 + barPx, sy + 2); ctx.lineTo(sx + 3 + barPx, sy + 10);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '600 11px "Cascadia Code", Consolas, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${chosenUm} μm`, sx + 3 + barPx * 0.5, sy - 3);
+        ctx.restore();
+      }
+
+      // 4) 鼠标拖拽测微卡尺
+      if (interaction && interaction.caliperStart && interaction.caliperEnd) {
+        const p1 = this.physicalToCss(interaction.caliperStart.xUm, interaction.caliperStart.yUm);
+        const p2 = this.physicalToCss(interaction.caliperEnd.xUm, interaction.caliperEnd.yUm);
+        const distUm = Math.hypot(
+          interaction.caliperEnd.xUm - interaction.caliperStart.xUm,
+          interaction.caliperEnd.yUm - interaction.caliperStart.yUm
+        );
+
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.75;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        for (const pt of [p1, p2]) {
+          ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#070b13'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        const mx = (p1.x + p2.x) * 0.5, my = (p1.y + p2.y) * 0.5 - 10;
+        const label = `${distUm.toFixed(2)} μm`;
+        ctx.font = '600 11.5px "Cascadia Code", Consolas, monospace';
+        const ltw = ctx.measureText(label).width;
+        ctx.fillStyle = 'rgba(7, 11, 19, 0.90)'; ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)'; ctx.lineWidth = 1;
+        this._roundRect(ctx, mx - ltw * 0.5 - 6, my - 11, ltw + 12, 18, 5);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#7dd3fc'; ctx.textAlign = 'center';
+        ctx.fillText(label, mx, my + 2);
+        ctx.restore();
+      }
+
+      // 5) 悬停探针光标
+      if (interaction && interaction.hover) {
+        const pt = this.physicalToCss(interaction.hover.xUm, interaction.hover.yUm);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)'; ctx.lineWidth = 1.25;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 2, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // -----------------------------------------------------------------------
+    // 2.3 薄膜纵向截面示意图（全景固定 0–250μm / 开口局部横向随 D 缩放 + 纵向严格线性分档）
+    // -----------------------------------------------------------------------
+
+    _renderCrossSection(params) {
+      const ctx = this.profileCanvas.getContext('2d');
+      const dpr = this.layout.dpr;
+      const w = this.profileCanvas.width / dpr;
+      const h = this.profileCanvas.height / dpr;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 44, padR = 12, topY = 18, baseY = h - 26;
+      const plotW = w - padL - padR, plotH = baseY - topY;
+      const isZoom = params.crossScale === 'zoom';
+      const hOuterUm = Math.max(10, Math.min(240, params.outerThickness || 50));
+      const halfD = params.diameter * 0.5;
+
+      // 1) 先沿 y=0（及正交 x=0）采样开口内残胶轮廓，用于确定局部视图的线性纵轴分档
+      const spanHalf = params.geometry === 'ellipsoidal'
+        ? Math.max(getEllipsoidParams(params).bx, getEllipsoidParams(params).by)
+        : halfD;
+      const ptsX = [], ptsY = [];
+      let maxH = 0;
+      const showOrtho = params.geometry === 'ellipsoidal' || params.geometry === 'saddle';
+      for (let i = 0; i <= 180; i++) {
+        const coord = -spanHalf + (i / 180) * (2 * spanHalf);
+        const thX = evaluateFilmThickness(coord, 0, params);
+        if (thX.inside) { ptsX.push({ coord, hUm: thX.hNm / 1000 }); if (thX.hNm > maxH) maxH = thX.hNm; }
+        if (showOrtho) {
+          const thY = evaluateFilmThickness(0, coord, params);
+          if (thY.inside) { ptsY.push({ coord, hUm: thY.hNm / 1000 }); if (thY.hNm > maxH) maxH = thY.hNm; }
+        }
+      }
+
+      // 2) 计算严格线性纵轴与横向视窗跨度：
+      //    - 全景模式：固定 260 μm × 250 μm 全局比例参照
+      //    - 开口局部：横向动态跟踪 ±1.35×spanHalf（开口始终占 ~74% 宽度），纵向按示波器式线性分档
+      const maxHUm = maxH / 1000;
+      const zoomTiers = [1, 2, 5, 10, 20, 50];
+      const targetZoomY = Math.max(0.8, maxHUm * 1.18);
+      const zoomYMax = zoomTiers.find((t) => t >= targetZoomY) || Math.ceil(targetZoomY / 10) * 10;
+
+      const zoomBtn = document.getElementById('btn-cross-zoom');
+      if (zoomBtn) zoomBtn.textContent = `开口 0–${zoomYMax}μm`;
+
+      const yMaxUm = isZoom ? zoomYMax : 250.0;
+      const xHalfSpan = isZoom ? Math.max(5.0, spanHalf * 1.35) : 130.0;
+      const yToPx = (hUm) => baseY - (hUm / yMaxUm) * plotH;
+      const xToPx = (xUm) => padL + plotW * 0.5 + (xUm / (2.0 * xHalfSpan)) * plotW;
+      const outerTopY = yToPx(hOuterUm);
+
+      // 3) 绘制严格线性纵轴网格与刻度标签
+      let tickValues;
+      if (!isZoom) {
+        tickValues = [0, 50, 100, 150, 200, 250];
+      } else if (zoomYMax === 1) {
+        tickValues = [0, 0.25, 0.5, 0.75, 1];
+      } else if (zoomYMax === 2) {
+        tickValues = [0, 0.5, 1, 1.5, 2];
+      } else if (zoomYMax === 5) {
+        tickValues = [0, 1, 2, 3, 4, 5];
+      } else if (zoomYMax === 10) {
+        tickValues = [0, 2, 4, 6, 8, 10];
+      } else if (zoomYMax === 20) {
+        tickValues = [0, 5, 10, 15, 20];
+      } else if (zoomYMax === 50) {
+        tickValues = [0, 10, 20, 30, 40, 50];
+      } else {
+        tickValues = [0, 0.25, 0.5, 0.75, 1].map((f) => Number((f * zoomYMax).toFixed(1)));
+      }
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 9px "Cascadia Code", Consolas, monospace';
+      ctx.textAlign = 'right';
+      ctx.lineWidth = 1;
+      for (const tv of tickValues) {
+        const ty = yToPx(tv);
+        if (tv > 0) { ctx.beginPath(); ctx.moveTo(padL, ty); ctx.lineTo(padL + plotW, ty); ctx.stroke(); }
+        ctx.fillText(tv === 0 ? '0' : `${tv}μm`, padL - 5, ty + 3);
+      }
+
+      const xWallL = xToPx(ptsX.length >= 2 ? ptsX[0].coord : -halfD);
+      const xWallR = xToPx(ptsX.length >= 2 ? ptsX[ptsX.length - 1].coord : halfD);
+      const accent = params.lightMode === 'white' ? '#f8fafc' : wavelengthToRGB(params.wavelength).hex;
+
+      // 4) 裁切到绘图区，绘制外围厚胶（垂直侧壁）与开口内残胶实体
+      ctx.save();
+      ctx.beginPath(); ctx.rect(padL, topY, plotW, plotH); ctx.clip();
+
+      const absBoost = Math.min(0.32, ((params.absorptionPct || 0) / 100) * 0.65);
+      const wallTopDraw = Math.max(topY - 2, outerTopY);
+      const leftW = Math.max(0, xWallL - padL);
+      const rightW = Math.max(0, padL + plotW - xWallR);
+
+      const wallGrad = ctx.createLinearGradient(0, Math.max(topY, outerTopY), 0, baseY);
+      wallGrad.addColorStop(0, `rgba(56, 189, 248, ${(0.34 + absBoost).toFixed(3)})`);
+      wallGrad.addColorStop(1, `rgba(30, 64, 175, ${(0.20 + absBoost * 0.9).toFixed(3)})`);
+      ctx.fillStyle = wallGrad;
+      if (leftW > 0.5) ctx.fillRect(padL, wallTopDraw, leftW, baseY - wallTopDraw);
+      if (rightW > 0.5) ctx.fillRect(xWallR, wallTopDraw, rightW, baseY - wallTopDraw);
+
+      // 外围厚胶 45° 斜线剖面填充
+      ctx.save();
+      ctx.beginPath();
+      if (leftW > 0.5) ctx.rect(padL, wallTopDraw, leftW, baseY - wallTopDraw);
+      if (rightW > 0.5) ctx.rect(xWallR, wallTopDraw, rightW, baseY - wallTopDraw);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.14)'; ctx.lineWidth = 1;
+      for (let sx = padL - plotH; sx < padL + plotW + plotH; sx += 9) {
+        ctx.beginPath(); ctx.moveTo(sx, baseY); ctx.lineTo(sx + plotH, topY); ctx.stroke();
+      }
+      ctx.restore();
+
+      // 外围厚胶顶面与垂直侧壁轮廓线（若局部视窗下 H_out 超出纵轴，顶部绘虚线截断提示）
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.88)'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(padL, outerTopY); ctx.lineTo(xWallL, outerTopY); ctx.lineTo(xWallL, baseY);
+      ctx.moveTo(padL + plotW, outerTopY); ctx.lineTo(xWallR, outerTopY); ctx.lineTo(xWallR, baseY);
+      ctx.stroke();
+
+      if (hOuterUm > yMaxUm) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        if (leftW > 0.5) { ctx.moveTo(padL, topY + 1); ctx.lineTo(xWallL, topY + 1); }
+        if (rightW > 0.5) { ctx.moveTo(xWallR, topY + 1); ctx.lineTo(padL + plotW, topY + 1); }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 开口内残胶实体与顶面轮廓
+      if (ptsX.length >= 2) {
+        const fillGrad = ctx.createLinearGradient(0, topY, 0, baseY);
+        fillGrad.addColorStop(0, `rgba(56, 189, 248, ${(0.38 + absBoost).toFixed(3)})`);
+        fillGrad.addColorStop(1, `rgba(56, 189, 248, ${(0.20 + absBoost * 0.7).toFixed(3)})`);
+        ctx.beginPath();
+        ctx.moveTo(xToPx(ptsX[0].coord), baseY);
+        for (const p of ptsX) ctx.lineTo(xToPx(p.coord), yToPx(p.hUm));
+        ctx.lineTo(xToPx(ptsX[ptsX.length - 1].coord), baseY);
+        ctx.closePath();
+        ctx.fillStyle = fillGrad; ctx.fill();
+
+        ctx.strokeStyle = accent; ctx.lineWidth = 2;
+        ctx.beginPath();
+        ptsX.forEach((p, i) => (i === 0 ? ctx.moveTo(xToPx(p.coord), yToPx(p.hUm)) : ctx.lineTo(xToPx(p.coord), yToPx(p.hUm))));
+        ctx.stroke();
+      }
+      if (showOrtho && ptsY.length >= 2) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.85)'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ptsY.forEach((p, i) => (i === 0 ? ctx.moveTo(xToPx(p.coord), yToPx(p.hUm)) : ctx.lineTo(xToPx(p.coord), yToPx(p.hUm))));
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore(); // 结束绘图区裁切
+
+      // 5) 开口上方垂直入射光箭头
+      ctx.save();
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.28)'; ctx.fillStyle = 'rgba(226, 232, 240, 0.34)'; ctx.lineWidth = 1;
+      const openW = xWallR - xWallL;
+      for (const f of openW > 54 ? [0.25, 0.5, 0.75] : [0.5]) {
+        const ax = xWallL + openW * f;
+        ctx.beginPath(); ctx.moveTo(ax, topY + 2); ctx.lineTo(ax, topY + 13); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ax - 2.2, topY + 9.5); ctx.lineTo(ax + 2.2, topY + 9.5); ctx.lineTo(ax, topY + 14); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+
+      // 6) 底部晶圆基底与文字标注（局部模式下同步显示横向视野跨度）
+      const sub = getSubstrateOptics(params);
+      const mat = sub.material;
+      const plateGrad = ctx.createLinearGradient(0, baseY, 0, h);
+      plateGrad.addColorStop(0, mat.plateTop); plateGrad.addColorStop(1, mat.plateBottom);
+      ctx.fillStyle = plateGrad; ctx.fillRect(padL, baseY, plotW, h - baseY - 2);
+      ctx.strokeStyle = mat.plateBorder; ctx.lineWidth = 1.75;
+      ctx.beginPath(); ctx.moveTo(padL, baseY); ctx.lineTo(padL + plotW, baseY); ctx.stroke();
+
+      ctx.font = '500 9.5px "Segoe UI", "PingFang SC", sans-serif';
+      ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'center';
+      const spanTag = isZoom ? ` · 视野 ±${xHalfSpan.toFixed(1)}μm` : '';
+      ctx.fillText(`${mat.name}基底 (${mat.formula}, nₛ=${sub.indexStr}) · 开口 D=${Math.round(params.diameter)}μm${spanTag}`, padL + plotW * 0.5, h - 7);
+
+      ctx.font = '500 9.5px "Cascadia Code", Consolas, monospace';
+      ctx.textAlign = 'left'; ctx.fillStyle = '#7dd3fc';
+      ctx.fillText(hOuterUm > yMaxUm ? `外围厚胶 H=${hOuterUm.toFixed(1)}μm ↑` : `外围厚胶 H=${hOuterUm.toFixed(1)}μm`, padL + 3, 11);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(
+        params.gapH0 > 0 ? `残胶 hₘₐₓ=${maxHUm.toFixed(2)}μm (h₀=${Math.round(params.gapH0)}nm)` : `残胶 hₘₐₓ=${maxHUm.toFixed(2)}μm`,
+        padL + plotW, 11
+      );
+      ctx.restore();
+    }
+
+    // -----------------------------------------------------------------------
+    // 2.4 径向绝对反射率分布曲线 R(x)（无归一化，纵轴自适应百分比缩放）
+    // -----------------------------------------------------------------------
+
+    _renderReflectanceCurve(params, interaction) {
+      const ctx = this.intensityCanvas.getContext('2d');
+      const dpr = this.layout.dpr;
+      const w = this.intensityCanvas.width / dpr;
+      const h = this.intensityCanvas.height / dpr;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 42, padR = 14, padT = 18, padB = 24;
+      const plotW = w - padL - padR, plotH = h - padT - padB;
+      const halfD = params.diameter * 0.5;
+      const halfSpan = halfD * 1.35; // 两侧各留 35% 展示外围厚胶平台
+      const fullSpan = halfSpan * 2.0;
+      const samples = Math.min(480, Math.max(240, Math.round(plotW * 1.5)));
+      const stepUm = fullSpan / samples;
+
+      const isWhite = params.lightMode === 'white';
+      const sub = getSubstrateOptics(params);
+      const wb = getWhiteLightBundle(params.refractiveIndex, params.substrate, params.absorptionPct, params.outerThickness);
+      const kPhase = (4 * Math.PI * params.refractiveIndex) / params.wavelength;
+      const outerR = isWhite ? wb.outerPhotopicR : sub.rOuterMono;
+      const outerCol = wb.outerSRGB.map((c) => Math.round(c * 255));
+
+      // 1) 沿 y=0 采样全跨度绝对反射率 R(x)
+      const dataR = new Float32Array(samples + 1);
+      const dataCol = isWhite ? new Array(samples + 1) : null;
+      let minR = outerR, maxR = outerR;
+      let openLeftX = -halfD, openRightX = halfD, foundOpen = false;
+
+      for (let i = 0; i <= samples; i++) {
+        const xUm = -halfSpan + (i / samples) * fullSpan;
+        const th = evaluateFilmThickness(xUm, 0, params);
+        let rVal;
+
+        if (!th.inside) {
+          rVal = outerR;
+          if (isWhite) dataCol[i] = outerCol;
+        } else {
+          if (!foundOpen) { openLeftX = xUm; foundOpen = true; }
+          openRightX = xUm;
+          if (!isWhite) {
+            const rExact = evaluateAiryReflectance(th.hNm, params.refractiveIndex, params.wavelength, sub);
+            const gx = kPhase * th.dhdx * stepUm;
+            const aa = Math.exp(-0.5 * 0.22 * gx * gx);
+            const rMean = evaluateIncoherentReflectance(th.hNm, sub);
+            rVal = rMean + (rExact - rMean) * aa;
+          } else {
+            const s = sampleWhiteBundle(th.hNm, params.refractiveIndex, params.substrate, params.absorptionPct, params.outerThickness);
+            rVal = s.reflectance;
+            dataCol[i] = [s.r, s.g, s.b];
+          }
+        }
+        dataR[i] = rVal;
+        if (rVal < minR) minR = rVal;
+        if (rVal > maxR) maxR = rVal;
+      }
+
+      // 2) 自适应绝对百分比纵轴范围（平缓曲线保留至少 ±2% 视窗防除零）
+      const rawSpan = maxR - minR;
+      const padRVal = rawSpan < 0.015 ? 0.02 : Math.max(0.006, rawSpan * 0.16);
+      let yMin = Math.max(0.0, minR - padRVal);
+      let yMax = Math.min(1.0, maxR + padRVal);
+      if (yMax - yMin < 0.01) { yMin = Math.max(0.0, outerR - 0.01); yMax = Math.min(1.0, outerR + 0.01); }
+
+      const rToY = (rVal) => padT + (1.0 - (rVal - yMin) / Math.max(1e-6, yMax - yMin)) * plotH;
+      const xToPx = (xUm) => padL + ((xUm + halfSpan) / fullSpan) * plotW;
+
+      // 3) 绘制外围厚胶浅蓝底带、坐标网格、开口侧壁蓝虚线与外围参考虚线
+      const pxOpenL = xToPx(openLeftX), pxOpenR = xToPx(openRightX);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.06)';
+      ctx.fillRect(padL, padT, Math.max(0, pxOpenL - padL), plotH);
+      ctx.fillRect(pxOpenR, padT, Math.max(0, padL + plotW - pxOpenR), plotH);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT); ctx.lineTo(padL + plotW, padT);
+      ctx.moveTo(padL, padT + plotH * 0.5); ctx.lineTo(padL + plotW, padT + plotH * 0.5);
+      ctx.moveTo(padL, padT + plotH); ctx.lineTo(padL + plotW, padT + plotH);
+      ctx.moveTo(padL + plotW * 0.5, padT); ctx.lineTo(padL + plotW * 0.5, padT + plotH);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pxOpenL, padT); ctx.lineTo(pxOpenL, padT + plotH);
+      ctx.moveTo(pxOpenR, padT); ctx.lineTo(pxOpenR, padT + plotH);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.32)'; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(padL, rToY(outerR)); ctx.lineTo(padL + plotW, rToY(outerR)); ctx.stroke();
+      ctx.restore();
+
+      // 4) 纵轴百分比刻度、横轴 μm 刻度与图例
+      const fmtPct = (v) => ((yMax - yMin) < 0.08 ? `${(v * 100).toFixed(1)}%` : `${(v * 100).toFixed(0)}%`);
+      ctx.font = '500 9.5px "Cascadia Code", Consolas, monospace';
+      ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'right';
+      ctx.fillText(fmtPct(yMax), padL - 5, padT + 4);
+      ctx.fillText(fmtPct((yMin + yMax) * 0.5), padL - 5, padT + plotH * 0.5 + 3);
+      ctx.fillText(fmtPct(yMin), padL - 5, padT + plotH + 3);
+
+      ctx.fillStyle = '#64748b'; ctx.textAlign = 'center';
+      ctx.fillText(`-${Math.round(halfSpan)}`, padL, h - 7);
+      ctx.fillText('0 μm', padL + plotW * 0.5, h - 7);
+      ctx.fillText(`+${Math.round(halfSpan)}`, padL + plotW - 4, h - 7);
+
+      const dnOut = Math.round(Math.min(1, outerR * (params.incidentIntensity || 1.0)) * 255);
+      ctx.textAlign = 'left'; ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(`虚线: 外围厚胶 R_out=${(outerR * 100).toFixed(1)}% (DN ${dnOut}) · 蓝线: 开口侧壁`, padL + 3, 12);
+
+      // 5) 绘制波形曲线（单色模式灰白渐变，白光模式光谱彩色填充）
+      if (!isWhite) {
+        const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+        grad.addColorStop(0, 'rgba(226, 232, 240, 0.34)');
+        grad.addColorStop(1, 'rgba(226, 232, 240, 0.03)');
+        ctx.beginPath();
+        ctx.moveTo(padL, padT + plotH);
+        for (let i = 0; i <= samples; i++) ctx.lineTo(padL + (i / samples) * plotW, rToY(dataR[i]));
+        ctx.lineTo(padL + plotW, padT + plotH);
+        ctx.closePath();
+        ctx.fillStyle = grad; ctx.fill();
+
+        ctx.beginPath();
+        for (let i = 0; i <= samples; i++) {
+          const px = padL + (i / samples) * plotW, py = rToY(dataR[i]);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 1.65; ctx.stroke();
+      } else {
+        ctx.beginPath();
+        const barW = Math.max(1.2, plotW / samples + 0.4);
+        for (let i = 0; i <= samples; i++) {
+          const px = padL + (i / samples) * plotW, py = rToY(dataR[i]);
+          const col = dataCol[i];
+          ctx.fillStyle = `rgba(${col[0]}, ${col[1]}, ${col[2]}, 0.72)`;
+          ctx.fillRect(px, py, barW, padT + plotH - py);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)'; ctx.lineWidth = 1.3; ctx.stroke();
+      }
+
+      // 6) 同步主视场悬停 X 坐标竖虚线
+      if (interaction && interaction.hover && Math.abs(interaction.hover.xUm) <= halfSpan) {
+        const px = xToPx(interaction.hover.xUm);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + plotH); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    _roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    /** 合并干涉主画布与测微叠加层，导出高分辨率 PNG */
+    exportPNG(params) {
+      const out = document.createElement('canvas');
+      out.width = this.glCanvas.width;
+      out.height = this.glCanvas.height;
+      const ctx = out.getContext('2d');
+      ctx.drawImage(this.glCanvas, 0, 0);
+      ctx.drawImage(this.overlayCanvas, 0, 0);
+
+      const link = document.createElement('a');
+      const waveTag = params.lightMode === 'white' ? 'white' : `${params.wavelength}nm`;
+      link.download = `aoi-photoresist-${params.substrate}-${params.geometry}-${waveTag}-D${Math.round(params.diameter)}um-n${params.refractiveIndex.toFixed(2)}.png`;
+      link.href = out.toDataURL('image/png');
+      link.click();
+    }
+  }
+
+  NR.InterferogramRenderer = InterferogramRenderer;
+})(window);
+
+</script>
+<script>
+/**
+ * app.js
+ * 半导体 AOI 残胶牛顿环仿真 —— 主控制器
+ *
+ * 职责划分：
+ *   1. 声明式配置：集中管理滑块/数值输入框双向绑定、快捷预设与分段按钮映射
+ *   2. 交互控制：悬停探针探测、鼠标拖拽测微卡尺、底膜厚度扫描动画、PNG 导出
+ *   3. 状态同步：将 params 统一同步到 DOM 控件、动态波长主题色与物理指标卡片
+ */
+
+(function (global) {
+  'use strict';
+  const {
+    GEOMETRIES,
+    WAVELENGTH_PRESETS,
+    INTENSITY_PRESETS,
+    REFRACTIVE_PRESETS,
+    ABSORPTION_PRESETS,
+    DIAMETER_PRESETS,
+    OUTER_THICKNESS_PRESETS,
+    getRadiusRConfig,
+    SUBSTRATE_MATERIALS,
+    DEFAULT_PARAMS,
+    getSubstrateOptics,
+    getWhiteLightBundle,
+    isParaxialFallback,
+    wavelengthToRGB,
+    evaluatePointTelemetry,
+    computeOpticalMetrics,
+    InterferogramRenderer,
+  } = global.NewtonsRings;
+
+  /** 5 种残胶几何形貌的矢量示意图标 */
+  const GEO_ICONS = {
+    spherical: `<svg viewBox="0 0 36 28" aria-hidden="true"><circle cx="18" cy="14" r="3"/><circle cx="18" cy="14" r="7.5" opacity="0.8"/><circle cx="18" cy="14" r="11.5" opacity="0.5"/></svg>`,
+    ellipsoidal: `<svg viewBox="0 0 36 28" aria-hidden="true"><ellipse cx="18" cy="14" rx="4.5" ry="2.5"/><ellipse cx="18" cy="14" rx="10" ry="6" opacity="0.8"/><ellipse cx="18" cy="14" rx="14.5" ry="9.5" opacity="0.5"/></svg>`,
+    cylindrical: `<svg viewBox="0 0 36 28" aria-hidden="true"><line x1="18" y1="3" x2="18" y2="25"/><line x1="12.5" y1="3" x2="12.5" y2="25" opacity="0.85"/><line x1="23.5" y1="3" x2="23.5" y2="25" opacity="0.85"/><line x1="8.5" y1="3" x2="8.5" y2="25" opacity="0.6"/><line x1="27.5" y1="3" x2="27.5" y2="25" opacity="0.6"/><line x1="5.5" y1="3" x2="5.5" y2="25" opacity="0.35"/><line x1="30.5" y1="3" x2="30.5" y2="25" opacity="0.35"/></svg>`,
+    saddle: `<svg viewBox="0 0 36 28" aria-hidden="true"><path d="M5 4 Q18 14 5 24"/><path d="M31 4 Q18 14 31 24"/><path d="M8 3 Q18 11 28 3" opacity="0.65"/><path d="M8 25 Q18 17 28 25" opacity="0.65"/></svg>`,
+    wedge: `<svg viewBox="0 0 36 28" aria-hidden="true"><line x1="6" y1="4" x2="6" y2="24"/><line x1="12" y1="4" x2="12" y2="24"/><line x1="18" y1="4" x2="18" y2="24"/><line x1="24" y1="4" x2="24" y2="24"/><line x1="30" y1="4" x2="30" y2="24"/></svg>`,
+  };
+
+  /** 曲率半径对数滑块刻度换算（使 k_max ∝ 1/R 在整条滑块上响应均匀灵敏） */
+  const R_SLIDER_MAX = 1000;
+  function radiusToSlider(val, min, max) {
+    const ratio = Math.max(1.0001, max / Math.max(1e-6, min));
+    const clamped = Math.max(min, Math.min(max, val));
+    return Math.round((Math.log(clamped / min) / Math.log(ratio)) * R_SLIDER_MAX);
+  }
+  function sliderToRadius(t, min, max, step, decimals) {
+    const ratio = Math.max(1.0001, max / Math.max(1e-6, min));
+    const frac = Math.max(0, Math.min(1, t / R_SLIDER_MAX));
+    const raw = min * Math.pow(ratio, frac);
+    const snapped = Math.max(min, Math.min(max, Math.round(raw / step) * step));
+    return Number(snapped.toFixed(decimals));
+  }
+
+  /** 滑块与数值输入框双向绑定清单：[滑块ID, 数值框ID, 参数键, 最小值, 最大值, 显示小数位] */
+  const SLIDER_BINDINGS = [
+    ['range-wavelength',     'input-wavelength',     'wavelength',        380,  780,  0],
+    ['range-intensity',      'input-intensity',      'incidentIntensity', 0.2,  12.0, 1],
+    ['range-diameter',       'input-diameter',       'diameter',          10,   200,  0],
+    ['range-index',          'input-index',          'refractiveIndex',   1.0,  2.2,  2],
+    ['range-absorption',     'input-absorption',     'absorptionPct',     0,    50,   1],
+    ['range-aspectRatio',    'input-aspectRatio',    'aspectRatio',       0.3,  3.5,  2],
+    ['range-wedgeAngle',     'input-wedgeAngle',     'wedgeAngle',        5,    250,  0],
+    ['range-angleDeg',       'input-angleDeg',       'angleDeg',          -90,  90,   0],
+    ['range-gapH0',          'input-gapH0',          'gapH0',             0,    3000, 0],
+    ['range-outerThickness', 'input-outerThickness', 'outerThickness',    10,   240,  1],
+  ];
+
+  /** 快捷预设胶囊清单：[容器ID, 预设数组, 参数键, 匹配容差, 是否附带色点] */
+  const PRESET_GROUPS = [
+    { id: 'wavelength-presets',     items: WAVELENGTH_PRESETS,      key: 'wavelength',        tol: 0.5,   colorDot: true, forceMono: true },
+    { id: 'intensity-presets',      items: INTENSITY_PRESETS,       key: 'incidentIntensity', tol: 0.05 },
+    { id: 'diameter-presets',       items: DIAMETER_PRESETS,        key: 'diameter',          tol: 0.5 },
+    { id: 'index-presets',          items: REFRACTIVE_PRESETS,      key: 'refractiveIndex',   tol: 0.005 },
+    { id: 'absorption-presets',     items: ABSORPTION_PRESETS,      key: 'absorptionPct',     tol: 0.2 },
+    { id: 'outerThickness-presets', items: OUTER_THICKNESS_PRESETS, key: 'outerThickness',    tol: 0.2 },
+  ];
+
+  const SUBSTRATE_ORDER = ['si', 'sio2', 'cu', 'ti', 'si3n4'];
+
+  class NewtonsRingsApp {
+    constructor() {
+      this.params = { ...DEFAULT_PARAMS };
+      this.interaction = { hover: null, dragging: false, caliperStart: null, caliperEnd: null };
+      this.animating = false;
+      this.animRafId = null;
+      this.lastFrameTs = 0;
+      this.radiusRConfigKey = '';
+
+      // 脚本正常启动后立即隐藏「预览环境禁用 JS」提示
+      const blockedHint = document.getElementById('js-blocked-hint');
+      if (blockedHint) blockedHint.classList.add('hidden');
+
+      this.renderer = new InterferogramRenderer(
+        document.getElementById('gl-canvas'),
+        document.getElementById('overlay-canvas'),
+        document.getElementById('profile-canvas'),
+        document.getElementById('intensity-canvas')
+      );
+
+      this._buildDynamicButtons();
+      this._bindEvents();
+      this._syncUI();
+      this._render();
+    }
+
+    // -----------------------------------------------------------------------
+    // 1. 动态控件构建（快捷预设、几何卡片、基底选择）
+    // -----------------------------------------------------------------------
+
+    _buildDynamicButtons() {
+      // 1) 批量构建全部快捷预设胶囊按钮
+      for (const group of PRESET_GROUPS) {
+        const wrap = document.getElementById(group.id);
+        for (const item of group.items) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chip';
+          btn.dataset.val = String(item.val);
+          if (item.desc) btn.title = item.desc;
+          if (group.colorDot) {
+            const rgb = wavelengthToRGB(item.val);
+            btn.innerHTML = `<span class="chip-dot" style="background:${rgb.hex};box-shadow:0 0 6px ${rgb.hex};"></span>${item.label}`;
+          } else {
+            btn.textContent = item.label;
+          }
+          btn.addEventListener('click', () => {
+            if (group.forceMono) this.params.lightMode = 'mono';
+            this.params[group.key] = item.val;
+            this._commitChange();
+          });
+          wrap.appendChild(btn);
+        }
+      }
+
+      // 2) 构建 5 种几何形貌选择卡片
+      const geoGrid = document.getElementById('geometry-grid');
+      for (const key of Object.keys(GEOMETRIES)) {
+        const geo = GEOMETRIES[key];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'geo-btn';
+        btn.role = 'radio';
+        btn.dataset.geometry = key;
+        btn.title = `${geo.name} (${geo.english})`;
+        btn.innerHTML = `${GEO_ICONS[key]}<span>${geo.shortName}</span>`;
+        btn.addEventListener('click', () => { this.params.geometry = key; this._commitChange(); });
+        geoGrid.appendChild(btn);
+      }
+
+      // 3) 构建截面图内的 5 种晶圆基底按钮
+      const subWrap = document.getElementById('substrate-selector');
+      for (const key of SUBSTRATE_ORDER) {
+        const mat = SUBSTRATE_MATERIALS[key];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'substrate-btn';
+        btn.role = 'radio';
+        btn.dataset.substrate = key;
+        btn.title = `${mat.name} (${mat.formula}) · ${mat.type}`;
+        btn.innerHTML = `<span class="substrate-swatch" style="background:${mat.swatch};"></span>${mat.name}`;
+        btn.addEventListener('click', () => { this.params.substrate = key; this._commitChange(); });
+        subWrap.appendChild(btn);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. 事件绑定（双向输入、分段开关、视场探针与测微卡尺）
+    // -----------------------------------------------------------------------
+
+    _bindEvents() {
+      // 1) 滑块与数值框双向绑定
+      for (const [rangeId, inputId, key, min, max, dec] of SLIDER_BINDINGS) {
+        const rangeEl = document.getElementById(rangeId);
+        const inputEl = document.getElementById(inputId);
+        const apply = (raw, keepTyping) => {
+          const parsed = parseFloat(raw);
+          if (Number.isNaN(parsed)) return;
+          const clamped = Math.max(min, Math.min(max, parsed));
+          this.params[key] = clamped;
+          rangeEl.value = String(clamped);
+          if (!keepTyping) inputEl.value = dec === 0 ? String(Math.round(clamped)) : clamped.toFixed(dec);
+          this._commitChange(keepTyping ? inputEl : null);
+        };
+        rangeEl.addEventListener('input', (e) => apply(e.target.value, false));
+        inputEl.addEventListener('input', (e) => apply(e.target.value, true));
+        inputEl.addEventListener('change', (e) => apply(e.target.value, false));
+      }
+
+      // 1b) 曲率半径 R 动态量程对数滑块与数值框联动
+      const rRangeEl = document.getElementById('range-radiusR');
+      const rInputEl = document.getElementById('input-radiusR');
+      rRangeEl.addEventListener('input', (e) => {
+        const cfg = getRadiusRConfig(this.params.diameter);
+        this.params.radiusR = sliderToRadius(parseFloat(e.target.value), cfg.min, cfg.max, cfg.step, cfg.decimals);
+        this._commitChange();
+      });
+      const applyRadiusInput = (raw, keepTyping) => {
+        const parsed = parseFloat(raw);
+        if (Number.isNaN(parsed)) return;
+        const cfg = getRadiusRConfig(this.params.diameter);
+        const clamped = Math.max(cfg.min, Math.min(cfg.max, parsed));
+        this.params.radiusR = clamped;
+        if (!keepTyping) rInputEl.value = clamped.toFixed(cfg.decimals);
+        this._commitChange(keepTyping ? rInputEl : null);
+      };
+      rInputEl.addEventListener('input', (e) => applyRadiusInput(e.target.value, true));
+      rInputEl.addEventListener('change', (e) => applyRadiusInput(e.target.value, false));
+
+      // 2) 分段切换按钮组（光源模式、凹凸形态、视场缩放、截面纵轴量程）
+      const bindSegmented = (attr, paramKey) => {
+        document.querySelectorAll(`[data-${attr}]`).forEach((btn) => {
+          btn.addEventListener('click', () => { this.params[paramKey] = btn.dataset[attr]; this._commitChange(); });
+        });
+      };
+      bindSegmented('light', 'lightMode');
+      bindSegmented('profile', 'profileDir');
+      bindSegmented('fit', 'fitMode');
+      bindSegmented('crossscale', 'crossScale');
+
+      // 3) 独立工具按钮（十字丝、比例尺、动画、导出、重置、清除卡尺）
+      document.getElementById('btn-reticle').addEventListener('click', () => { this.params.showReticle = !this.params.showReticle; this._commitChange(); });
+      document.getElementById('btn-scale').addEventListener('click', () => { this.params.showScale = !this.params.showScale; this._commitChange(); });
+      document.getElementById('btn-export').addEventListener('click', () => this.renderer.exportPNG(this.params));
+      document.getElementById('btn-animate').addEventListener('click', () => (this.animating ? this._stopAnimation() : this._startAnimation()));
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        this._stopAnimation();
+        this.params = { ...DEFAULT_PARAMS };
+        this._clearCaliper();
+        this._commitChange();
+      });
+      document.getElementById('measure-clear').addEventListener('click', () => { this._clearCaliper(); this._render(); });
+
+      // 4) 主视场悬停探针与拖拽测微卡尺交互
+      const viewport = document.getElementById('viewport-wrapper');
+      const getPhys = (ev) => {
+        const rect = viewport.getBoundingClientRect();
+        return this.renderer.cssToPhysical(ev.clientX - rect.left, ev.clientY - rect.top);
+      };
+
+      viewport.addEventListener('pointerdown', (ev) => {
+        if (ev.target.closest('button')) return;
+        const phys = getPhys(ev);
+        this.interaction.dragging = true;
+        this.interaction.caliperStart = phys;
+        this.interaction.caliperEnd = phys;
+        viewport.setPointerCapture(ev.pointerId);
+        this._updateMeasureBadge();
+        this._render();
+      });
+
+      viewport.addEventListener('pointermove', (ev) => {
+        const phys = getPhys(ev);
+        this.interaction.hover = phys;
+        if (this.interaction.dragging) {
+          this.interaction.caliperEnd = phys;
+          this._updateMeasureBadge();
+        }
+        this._updateProbeHUD(phys);
+        this._render();
+      });
+
+      viewport.addEventListener('pointerup', (ev) => {
+        if (!this.interaction.dragging) return;
+        this.interaction.dragging = false;
+        if (viewport.hasPointerCapture(ev.pointerId)) viewport.releasePointerCapture(ev.pointerId);
+        // 极短点击视为清除测微标尺
+        const { caliperStart: s, caliperEnd: e } = this.interaction;
+        if (s && e && Math.hypot(e.xUm - s.xUm, e.yUm - s.yUm) < 0.8) this._clearCaliper();
+        this._updateMeasureBadge();
+        this._render();
+      });
+
+      viewport.addEventListener('pointerleave', () => {
+        if (!this.interaction.dragging) {
+          this.interaction.hover = null;
+          this._updateProbeHUD(null);
+          this._render();
+        }
+      });
+
+      // 5) 窗口尺寸自适应重绘
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(() => this._render()).observe(viewport);
+      } else {
+        window.addEventListener('resize', () => this._render());
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. 底膜厚度扫描动画与测微卡尺辅助
+    // -----------------------------------------------------------------------
+
+    _startAnimation() {
+      this.animating = true;
+      this.lastFrameTs = performance.now();
+      document.getElementById('btn-animate').classList.add('active');
+      document.getElementById('btn-animate-label').textContent = '暂停扫描';
+
+      const tick = (now) => {
+        if (!this.animating) return;
+        const dt = Math.min(0.05, (now - this.lastFrameTs) / 1000);
+        this.lastFrameTs = now;
+        this.params.gapH0 = (this.params.gapH0 + dt * 240) % 3000;
+        const valStr = String(Math.round(this.params.gapH0));
+        document.getElementById('range-gapH0').value = valStr;
+        document.getElementById('input-gapH0').value = valStr;
+        this._updateTelemetry();
+        this._updateProbeHUD(this.interaction.hover);
+        this._render();
+        this.animRafId = requestAnimationFrame(tick);
+      };
+      this.animRafId = requestAnimationFrame(tick);
+    }
+
+    _stopAnimation() {
+      this.animating = false;
+      if (this.animRafId) cancelAnimationFrame(this.animRafId);
+      this.animRafId = null;
+      document.getElementById('btn-animate').classList.remove('active');
+      document.getElementById('btn-animate-label').textContent = '底膜扫描';
+    }
+
+    _clearCaliper() {
+      this.interaction.caliperStart = null;
+      this.interaction.caliperEnd = null;
+      this._updateMeasureBadge();
+    }
+
+    _updateMeasureBadge() {
+      const badge = document.getElementById('measure-badge');
+      const { caliperStart: s, caliperEnd: e } = this.interaction;
+      if (s && e) {
+        document.getElementById('measure-val').textContent = `${Math.hypot(e.xUm - s.xUm, e.yUm - s.yUm).toFixed(2)} μm`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. UI 状态同步与物理读数刷新
+    // -----------------------------------------------------------------------
+
+    _commitChange(activeInput = null) {
+      this._syncUI(activeInput);
+      this._render();
+    }
+
+    /** 刷新视场下方实时探针读数（坐标、厚度、光程差、级数、绝对反射率与 0–255 灰度） */
+    _updateProbeHUD(phys) {
+      const pt = phys || { xUm: 0, yUm: 0 };
+      const t = evaluatePointTelemetry(pt.xUm, pt.yUm, this.params);
+      const gain = this.params.incidentIntensity || 1.0;
+      const dn255 = Math.round(Math.max(0, Math.min(1, t.reflectance * gain)) * 255);
+      const satTag = t.reflectance * gain >= 1.0 ? ' 饱和' : '';
+
+      document.getElementById('probe-title').textContent = !phys
+        ? '移动鼠标探测视场内任意点（含开口外侧厚胶区）· 拖拽可测微距（当前显示中心点）'
+        : t.inside ? '实时 AOI 探针读数（圆形开口内残胶区）' : '实时 AOI 探针读数（开口外侧厚光刻胶区）';
+      document.getElementById('probe-xy').textContent = `${t.xUm.toFixed(1)}, ${t.yUm.toFixed(1)} μm`;
+      document.getElementById('probe-r').textContent = `${t.rUm.toFixed(1)} μm`;
+      document.getElementById('probe-h').textContent = `${t.hUm.toFixed(3)} μm`;
+      document.getElementById('probe-opd').textContent = `${t.opdNm.toFixed(1)} nm`;
+      document.getElementById('probe-k').textContent = `${t.orderK.toFixed(2)} 级`;
+      document.getElementById('probe-i').textContent = `${(t.reflectance * 100).toFixed(1)}% (DN ${dn255}${satTag})`;
+    }
+
+    _updateTelemetry() {
+      const m = computeOpticalMetrics(this.params);
+      document.getElementById('metric-hmax-val').textContent = m.hMaxUm;
+      document.getElementById('metric-kmax-val').textContent = m.totalOrders;
+      document.getElementById('metric-range-val').textContent = m.reflRange;
+      document.getElementById('metric-vis-val').textContent = m.visibility;
+    }
+
+    /** 按当前薄膜直径同步曲率半径 R 的量程、对数滑块位置、范围标签与快捷预设 */
+    _syncRadiusRControl(activeInput) {
+      const cfg = getRadiusRConfig(this.params.diameter);
+      const clamped = Math.max(cfg.min, Math.min(cfg.max, this.params.radiusR));
+      if (clamped !== this.params.radiusR) {
+        this.params.radiusR = Number(clamped.toFixed(cfg.decimals));
+      }
+
+      const rangeEl = document.getElementById('range-radiusR');
+      const inputEl = document.getElementById('input-radiusR');
+      inputEl.min = String(cfg.min);
+      inputEl.max = String(cfg.max);
+      inputEl.step = String(cfg.step);
+      if (inputEl !== activeInput) inputEl.value = this.params.radiusR.toFixed(cfg.decimals);
+      rangeEl.value = String(radiusToSlider(this.params.radiusR, cfg.min, cfg.max));
+
+      const hintEl = document.getElementById('radiusR-range-hint');
+      if (hintEl) hintEl.textContent = `${cfg.min.toFixed(cfg.decimals)}–${cfg.max.toFixed(cfg.decimals)} mm`;
+
+      // 仅在量程或预设列表随直径变化时重建按钮，避免拖动滑块时重复销毁 DOM
+      const wrap = document.getElementById('radiusR-presets');
+      if (this.radiusRConfigKey !== cfg.key) {
+        this.radiusRConfigKey = cfg.key;
+        wrap.innerHTML = '';
+        for (const item of cfg.presets) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'chip';
+          btn.dataset.val = String(item.val);
+          btn.textContent = item.label;
+          btn.addEventListener('click', () => {
+            this.params.radiusR = item.val;
+            this._commitChange();
+          });
+          wrap.appendChild(btn);
+        }
+      }
+
+      wrap.querySelectorAll('.chip').forEach((c) => {
+        const v = Number(c.dataset.val);
+        const tol = Math.max(cfg.step * 0.6, v * 0.015);
+        c.classList.toggle('active', Math.abs(this.params.radiusR - v) <= tol);
+      });
+    }
+
+    _syncUI(activeInput = null) {
+      // 0) 优先同步曲率半径动态量程（必要时先钳位越界 R，再刷新后续物理读数）
+      this._syncRadiusRControl(activeInput);
+
+      const p = this.params;
+      const geo = GEOMETRIES[p.geometry];
+      const subOpt = getSubstrateOptics(p);
+
+      // 1) 根据当前波长更新界面点缀主题色
+      const root = document.documentElement;
+      const swatchEl = document.getElementById('swatch-wavelength');
+      if (p.lightMode === 'white') {
+        root.style.setProperty('--accent', '#e2e8f0');
+        root.style.setProperty('--accent-rgb', '226, 232, 240');
+        root.style.setProperty('--accent-soft', 'rgba(226, 232, 240, 0.14)');
+        swatchEl.style.background = 'conic-gradient(#ef4444, #facc15, #10b981, #38bdf8, #8b5cf6, #ef4444)';
+        document.getElementById('pill-wavelength-val').textContent = '白光 D65';
+      } else {
+        const rgb = wavelengthToRGB(p.wavelength);
+        root.style.setProperty('--accent', rgb.hex);
+        root.style.setProperty('--accent-rgb', `${rgb.r255}, ${rgb.g255}, ${rgb.b255}`);
+        root.style.setProperty('--accent-soft', `rgba(${rgb.r255}, ${rgb.g255}, ${rgb.b255}, 0.16)`);
+        swatchEl.style.background = rgb.hex;
+        document.getElementById('pill-wavelength-val').textContent = `${Math.round(p.wavelength)} nm`;
+      }
+
+      // 2) 顶部状态摘要与开关状态
+      document.getElementById('pill-geometry-val').textContent = geo.shortName;
+      document.getElementById('pill-diameter-val').textContent = `${Math.round(p.diameter)} μm`;
+      document.getElementById('pill-index-val').textContent = `n = ${p.refractiveIndex.toFixed(2)}`;
+      document.getElementById('pill-substrate-val').textContent = `${subOpt.material.name} ${subOpt.material.formula}`;
+
+      document.getElementById('mono-controls').classList.toggle('hidden', p.lightMode === 'white');
+      document.getElementById('white-notice').classList.toggle('hidden', p.lightMode !== 'white');
+
+      const syncSeg = (attr, val) => document.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.toggle('active', b.dataset[attr] === val));
+      syncSeg('light', p.lightMode);
+      syncSeg('profile', p.profileDir);
+      syncSeg('fit', p.fitMode);
+      syncSeg('crossscale', p.crossScale);
+
+      for (const [id, flag] of [['btn-reticle', p.showReticle], ['btn-scale', p.showScale]]) {
+        const el = document.getElementById(id);
+        el.classList.toggle('active', flag);
+        el.setAttribute('aria-pressed', String(flag));
+      }
+
+      // 3) 几何卡片、动态公式与子参数显示切换
+      document.querySelectorAll('.geo-btn').forEach((b) => {
+        const active = b.dataset.geometry === p.geometry;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-checked', String(active));
+      });
+      document.getElementById('geometry-desc').textContent = geo.patternDesc;
+      document.getElementById('formula-display').textContent = p.profileDir === 'concave' ? geo.formulaConcave : geo.formulaConvex;
+      document.getElementById('label-radiusR').textContent = p.geometry === 'ellipsoidal' ? '主曲率半径 Rₓ' : '曲率半径 R';
+      document.querySelectorAll('[data-subparam]').forEach((el) => el.classList.toggle('hidden', !geo.subParams.includes(el.dataset.subparam)));
+      document.getElementById('paraxial-note').classList.toggle('hidden', !isParaxialFallback(p));
+
+      // 4) 同步全部滑块、数值输入框与预设高亮
+      for (const [rangeId, inputId, key, , , dec] of SLIDER_BINDINGS) {
+        const val = p[key];
+        document.getElementById(rangeId).value = String(val);
+        const inp = document.getElementById(inputId);
+        if (inp !== activeInput) inp.value = dec === 0 ? String(Math.round(val)) : val.toFixed(dec);
+      }
+
+      for (const g of PRESET_GROUPS) {
+        document.querySelectorAll(`#${g.id} .chip`).forEach((c) => {
+          const match = Math.abs(p[g.key] - Number(c.dataset.val)) <= g.tol;
+          c.classList.toggle('active', g.forceMono ? (p.lightMode === 'mono' && match) : match);
+        });
+      }
+
+      // 5) 吸收光学常数读数与基底卡片读数
+      const absReadout = document.getElementById('absorption-readout');
+      if (absReadout) {
+        absReadout.innerHTML =
+          `<span>吸收系数 <strong>α = ${subOpt.alphaPerUm.toFixed(4)} μm⁻¹</strong></span>` +
+          `<span>消光系数 <strong>k_f = ${subOpt.kf.toFixed(5)}</strong></span>` +
+          `<span>外围双程透射 <strong>T₂H = ${(subOpt.outerRoundTripTrans * 100).toFixed(1)}%</strong></span>`;
+      }
+
+      document.querySelectorAll('#substrate-selector .substrate-btn').forEach((b) => {
+        const active = b.dataset.substrate === p.substrate;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-checked', String(active));
+      });
+      const subReadout = document.getElementById('substrate-readout');
+      if (subReadout) {
+        const rOutVal = p.lightMode === 'white'
+          ? getWhiteLightBundle(p.refractiveIndex, p.substrate, p.absorptionPct, p.outerThickness).outerPhotopicR
+          : subOpt.rOuterMono;
+        const dnOut = Math.round(Math.min(1, rOutVal * (p.incidentIntensity || 1.0)) * 255);
+        const waveLabel = p.lightMode === 'white' ? '550nm' : `${Math.round(p.wavelength)}nm`;
+        subReadout.innerHTML =
+          `<span>基底：<strong>${subOpt.material.name} (${subOpt.material.formula})</strong></span>` +
+          `<span>${subOpt.hasK ? '复折射率' : '折射率'} (${waveLabel}) <strong>nₛ = ${subOpt.indexStr}</strong></span>` +
+          `<span>外围厚胶反射 <strong>R_out = ${(rOutVal * 100).toFixed(1)}% (DN ${dnOut})</strong></span>`;
+      }
+
+      this._updateTelemetry();
+      this._updateProbeHUD(this.interaction.hover);
+    }
+
+    _render() {
+      this.renderer.renderAll(this.params, this.interaction);
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    window.__newtonsRingsApp = new NewtonsRingsApp();
+  });
+})(window);
+
+</script>
+</body>
+</html>
