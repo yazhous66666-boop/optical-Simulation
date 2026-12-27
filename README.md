@@ -271,13 +271,6 @@ newtons-rings-lab/
 
 </details>
 
-<details>
-<summary><b>4. 如何将修改后的模块化代码重新打包为单文件离线版？</b></summary>
-
-在项目目录下运行 PowerShell 将 `styles.css` 内联替换 `<link rel="stylesheet" href="./styles.css" />`，并将 `physics.js`、`renderer.js`、`app.js` 依次内联替换底部的 `<script>` 标签，以 UTF-8（无 BOM）写出至 `newtons-rings-standalone.html` 即可与模块化版本保持 100% 同步。
-
-</details>
-
 ---
 
 ## 九、许可证
