@@ -84,7 +84,7 @@
 ### 方式二：克隆仓库并启动本地预览服务（推荐二次开发）
 
 ```bash
-git clone https://github.com/<your-username>/<your-repo>.git
+git clone https://github.com/yazhous66666-boop/optical-Simulation.git
 cd <your-repo>
 ```
 
